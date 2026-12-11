@@ -648,6 +648,225 @@ def run_svm_c_gamma(
     return metrics
 
 
+HMM_STATE_GRID: tuple[int, ...] = (3, 4, 5, 6)
+HMM_MIX_GRID: tuple[int, ...] = (1, 2, 4, 8)
+
+
+def _hmm_grid_figures(results_dir: Path, cells: list[dict[str, object]]) -> None:
+    """Heatmap and line chart of outer-fold accuracy for each state and mixture pair."""
+
+    import matplotlib.pyplot as plt
+
+    states = list(HMM_STATE_GRID)
+    mixtures = list(HMM_MIX_GRID)
+    lookup = {(int(cell["states"]), int(cell["mixtures"])): cell for cell in cells}
+    panels = (
+        ("dag_hmm", "DAG-HMM"),
+        ("class_specific_hmm", "Class-specific HMM"),
+    )
+    accuracy = {
+        key: np.zeros((len(mixtures), len(states)))
+        for key, _title in panels
+    }
+    for i, n_mix in enumerate(mixtures):
+        for j, n_states in enumerate(states):
+            cell = lookup[(n_states, n_mix)]
+            for key, _title in panels:
+                block = cell[key]
+                assert isinstance(block, dict)
+                score = block["accuracy"]
+                assert isinstance(score, dict)
+                accuracy[key][i, j] = 100.0 * float(score["mean"])
+
+    fig, axes = plt.subplots(1, 2, figsize=(9.4, 4.2))
+    for ax, (key, title) in zip(axes, panels):
+        values = accuracy[key]
+        image = ax.imshow(values, cmap="viridis", aspect="auto")
+        ax.set_xticks(range(len(states)), [str(value) for value in states])
+        ax.set_yticks(range(len(mixtures)), [str(value) for value in mixtures])
+        ax.set_xlabel("States")
+        ax.set_ylabel("Mixtures")
+        ax.set_title(title)
+        span = float(values.max() - values.min())
+        for i in range(values.shape[0]):
+            for j in range(values.shape[1]):
+                value = values[i, j]
+                norm = 0.0 if span == 0.0 else (value - float(values.min())) / span
+                color = "white" if norm < 0.45 else "black"
+                ax.text(j, i, f"{value:.1f}", ha="center", va="center", color=color, fontsize=8)
+        fig.colorbar(image, ax=ax, label="Accuracy (%)")
+    fig.suptitle("10-fold accuracy (%)")
+    fig.tight_layout()
+    fig.savefig(results_dir / "accuracy_heatmap.png", dpi=160)
+    plt.close(fig)
+
+    fig, axes = plt.subplots(1, 2, figsize=(9.4, 4.2), sharey=True)
+    for ax, (key, title) in zip(axes, panels):
+        for n_mix in mixtures:
+            means = []
+            for n_states in states:
+                block = lookup[(n_states, n_mix)][key]
+                assert isinstance(block, dict)
+                score = block["accuracy"]
+                assert isinstance(score, dict)
+                means.append(100.0 * float(score["mean"]))
+            ax.plot(states, means, marker="o", label=f"mixtures={n_mix}")
+        ax.set_xticks(states)
+        ax.set_xlabel("States")
+        ax.set_title(title)
+        ax.grid(True, axis="both", alpha=0.3)
+        ax.legend(frameon=False, fontsize=8)
+    axes[0].set_ylabel("Accuracy (%)")
+    fig.suptitle("Accuracy for each state and mixture pair")
+    fig.tight_layout()
+    fig.savefig(results_dir / "accuracy_by_states.png", dpi=160)
+    plt.close(fig)
+
+
+def run_hmm_state_mix(
+    sequences: list[NDArray[np.floating]],
+    recordings: list[Recording],
+    results_dir: Path,
+    n_jobs: int,
+    seed: int,
+) -> dict[str, object]:
+    """Score each state and mixture pair for the DAG-HMM and the class-specific HMM.
+
+    The other HMM settings stay at the paper's training limits: 25 EM
+    iterations, tolerance 0.001, 50 k-means iterations, ergodic transitions,
+    diagonal covariance, and raw log-likelihood. The DAG still chooses its
+    root pair on the inner holdout.
+    """
+
+    results_dir = Path(results_dir)
+    results_dir.mkdir(parents=True, exist_ok=True)
+    labels = np.asarray([recording.label for recording in recordings], dtype=str)
+    groups = np.asarray([recording.cat_id for recording in recordings], dtype=str)
+    splits = make_splits(labels, groups, group_by_cat=False, seed=seed)
+    prepared: list[tuple[list[NDArray[np.float64]], list[NDArray[np.float64]], NDArray[np.str_], NDArray[np.str_]]] = []
+    for train_idx, test_idx in splits:
+        train_sequences = [sequences[int(index)] for index in train_idx]
+        test_sequences = [sequences[int(index)] for index in test_idx]
+        train_scaled, test_scaled = scale_sequences(train_sequences, test_sequences)
+        prepared.append((train_scaled, test_scaled, labels[train_idx], labels[test_idx]))
+
+    cells: list[dict[str, object]] = []
+    pairs = [(n_states, n_mix) for n_states in HMM_STATE_GRID for n_mix in HMM_MIX_GRID]
+    for pair_index, (n_states, n_mix) in enumerate(pairs):
+        config = ModelConfig(
+            state_grid=(n_states,),
+            mix_grid=(n_mix,),
+            n_iter=25,
+            tol=1e-3,
+            min_covar=1e-3,
+            kmeans_max_iter=50,
+            n_jobs=n_jobs,
+            seed=seed,
+            topology="ergodic",
+            length_normalize=False,
+            settings="paper",
+        )
+        dag_scores: list[float] = []
+        hmm_scores: list[float] = []
+        dag_predicted: list[str] = []
+        hmm_predicted: list[str] = []
+        truth: list[str] = []
+        print(
+            f"\nStates {n_states}, mixtures {n_mix} ({pair_index + 1}/{len(pairs)})",
+            flush=True,
+        )
+        for fold_index, (train_scaled, test_scaled, train_y, test_y) in enumerate(prepared):
+            dag = DAGHMM(config).fit(train_scaled, train_y, fold_index=fold_index)
+            class_hmm = ClassSpecificHMM(config).fit(train_scaled, train_y, fold_index=fold_index)
+            dag_pred = dag.predict(test_scaled)
+            hmm_pred = class_hmm.predict(test_scaled)
+            dag_scores.append(_accuracy(dag_pred, test_y))
+            hmm_scores.append(_accuracy(hmm_pred, test_y))
+            truth.extend(str(label) for label in test_y)
+            dag_predicted.extend(str(label) for label in dag_pred)
+            hmm_predicted.extend(str(label) for label in hmm_pred)
+            print(
+                f"  fold {fold_index + 1}/{len(prepared)}: "
+                f"DAG {dag_scores[-1]:.2%}  HMM {hmm_scores[-1]:.2%}",
+                flush=True,
+            )
+        dag_f1 = _f1_report(truth, dag_predicted)
+        hmm_f1 = _f1_report(truth, hmm_predicted)
+        cell = {
+            "states": n_states,
+            "mixtures": n_mix,
+            "dag_hmm": {
+                "accuracy": _summarize(dag_scores),
+                "macro_f1": float(dag_f1["macro_f1"]),
+            },
+            "class_specific_hmm": {
+                "accuracy": _summarize(hmm_scores),
+                "macro_f1": float(hmm_f1["macro_f1"]),
+            },
+        }
+        cells.append(cell)
+        dag_mean = 100.0 * float(cell["dag_hmm"]["accuracy"]["mean"])
+        hmm_mean = 100.0 * float(cell["class_specific_hmm"]["accuracy"]["mean"])
+        print(
+            f"  mean DAG {dag_mean:.2f}%  HMM {hmm_mean:.2f}%",
+            flush=True,
+        )
+
+    def _best(key: str) -> dict[str, object]:
+        winner = max(
+            cells,
+            key=lambda cell: (
+                float(cell[key]["accuracy"]["mean"]),
+                float(cell[key]["macro_f1"]),
+                -int(cell["states"]),
+                -int(cell["mixtures"]),
+            ),
+        )
+        block = winner[key]
+        assert isinstance(block, dict)
+        score = block["accuracy"]
+        assert isinstance(score, dict)
+        return {
+            "states": winner["states"],
+            "mixtures": winner["mixtures"],
+            "accuracy_mean": score["mean"],
+            "accuracy_std": score["std"],
+            "macro_f1": block["macro_f1"],
+        }
+
+    metrics: dict[str, object] = {
+        "states": list(HMM_STATE_GRID),
+        "mixtures": list(HMM_MIX_GRID),
+        "n_iter": 25,
+        "tol": 1e-3,
+        "kmeans_max_iter": 50,
+        "topology": "ergodic",
+        "covariance_type": "diag",
+        "length_normalize": False,
+        "n_recordings": len(recordings),
+        "seed": seed,
+        "best": {
+            "dag_hmm": _best("dag_hmm"),
+            "class_specific_hmm": _best("class_specific_hmm"),
+        },
+        "cells": cells,
+    }
+    json_path = results_dir / "metrics.json"
+    json_path.write_text(json.dumps(metrics, indent=2), encoding="utf-8")
+    _hmm_grid_figures(results_dir, cells)
+    print(f"\nWrote {json_path}")
+    for key, title in (("dag_hmm", "DAG-HMM"), ("class_specific_hmm", "Class-specific HMM")):
+        best = metrics["best"][key]
+        assert isinstance(best, dict)
+        print(
+            f"Best {title}: states={best['states']} mixtures={best['mixtures']}  "
+            f"accuracy {100.0 * float(best['accuracy_mean']):.2f}% ± "
+            f"{100.0 * float(best['accuracy_std']):.2f}%  "
+            f"macro-F1 {float(best['macro_f1']):.2f}%"
+        )
+    return metrics
+
+
 def prepare_features(
     recordings: list[Recording],
     cache_path: Path,

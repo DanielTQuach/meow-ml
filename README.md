@@ -91,6 +91,33 @@ A later screen of nine settings is in `results/search/summary.json`: MFCC only, 
 
 ![RBF-SVM accuracy against C, one line per gamma](results/svm-c-gamma/accuracy_by_c.png)
 
+### HMM states and mixtures
+
+`python main.py --hmm-grid` scores every pair below for the DAG-HMM and the class-specific HMM on the same 440 clips and stratified 10-fold split. Training stays at 25 EM iterations, tolerance 0.001, 50 k-means iterations, ergodic transitions, diagonal covariance, and raw log-likelihood. The DAG still picks its root pair on the inner holdout. The record is `results/hmm-state-mix/metrics.json`. Both models peak at 6 states and 8 mixtures: the DAG-HMM at 77.73% ± 6.14, the class-specific HMM at 78.86% ± 6.16. Fits with 8 mixtures warned about empty components and, on some folds, stopped before the likelihood was still rising.
+
+| States | Mixtures | DAG-HMM | DAG macro-F1 | Class-specific HMM | HMM macro-F1 |
+| --- | --- | --- | --- | --- | --- |
+| 3 | 1 | 54.32% ± 6.38 | 52.65% | 54.32% ± 6.38 | 52.65% |
+| 3 | 2 | 56.82% ± 8.16 | 55.31% | 57.05% ± 8.33 | 55.50% |
+| 3 | 4 | 65.45% ± 4.89 | 61.80% | 65.45% ± 4.65 | 61.80% |
+| 3 | 8 | 71.82% ± 7.36 | 67.44% | 75.23% ± 7.98 | 70.88% |
+| 4 | 1 | 52.95% ± 8.16 | 52.16% | 52.95% ± 8.30 | 52.00% |
+| 4 | 2 | 60.68% ± 8.64 | 58.53% | 60.45% ± 8.98 | 58.12% |
+| 4 | 4 | 69.55% ± 3.59 | 65.17% | 69.55% ± 2.87 | 65.29% |
+| 4 | 8 | 77.50% ± 7.30 | 73.99% | 76.59% ± 6.16 | 72.58% |
+| 5 | 1 | 56.14% ± 8.02 | 54.18% | 56.14% ± 8.02 | 54.18% |
+| 5 | 2 | 66.36% ± 8.22 | 61.46% | 67.05% ± 9.60 | 62.52% |
+| 5 | 4 | 74.09% ± 4.93 | 70.26% | 74.32% ± 4.80 | 70.19% |
+| 5 | 8 | 77.50% ± 4.96 | 73.65% | 77.05% ± 5.71 | 73.49% |
+| 6 | 1 | 59.32% ± 7.83 | 57.49% | 60.23% ± 7.44 | 58.31% |
+| 6 | 2 | 65.45% ± 6.14 | 61.73% | 66.59% ± 4.80 | 62.67% |
+| 6 | 4 | 74.32% ± 3.87 | 71.22% | 73.41% ± 3.56 | 69.91% |
+| 6 | 8 | 77.73% ± 6.14 | 73.13% | 78.86% ± 6.16 | 74.67% |
+
+![HMM 10-fold accuracy for every state and mixture pair](results/hmm-state-mix/accuracy_heatmap.png)
+
+![HMM accuracy against states, one line per mixture count](results/hmm-state-mix/accuracy_by_states.png)
+
 ## One-cat transfer
 
 `python main.py --one-cat` trains each cat that has at least one food, isolation, and brushing clip, then scores the other cats. Eleven of the 21 cats are missing a context and are skipped. The report is `results/one-cat/summary.json`. The HMM is frozen at 3 states and 1 mixture, and uses fewer states when a class has too few clips for that size (`BRA01`, `CAN01`, and `REG01` used 1 state; `MAG01` used 2). The run took about 2 minutes.
@@ -143,6 +170,7 @@ python main.py --data-dir data/raw --cache data/features_cache.npz
 python main.py --quick
 python main.py --baselines-only
 python main.py --svm-grid
+python main.py --hmm-grid
 python main.py --paper-settings
 python main.py --group-by-cat
 python main.py --one-cat
@@ -155,6 +183,8 @@ python main.py --one-cat
 `--baselines-only` fits the DAG-HMM, class-specific HMM, and RBF-SVM at library defaults and writes `results/default-baselines/`.
 
 `--svm-grid` scores the RBF-SVM on the joint `C` and `gamma` grid and writes `results/svm-c-gamma/`.
+
+`--hmm-grid` scores the DAG-HMM and the class-specific HMM on the state and mixture grid and writes `results/hmm-state-mix/`.
 
 `--paper-settings` is the extra experiment. It fits the class-specific HMM and the RBF-SVM on the state, mixture, `C`, and `gamma` grids and writes `results/paper-settings/`. The main command leaves those two models at library defaults.
 

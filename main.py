@@ -32,6 +32,7 @@ from src.evaluate import (
     run_default_baselines,
     run_one_cat,
     run_search,
+    run_hmm_state_mix,
     run_smoke,
     run_svm_c_gamma,
 )
@@ -88,6 +89,14 @@ def build_parser() -> argparse.ArgumentParser:
         help=(
             "Use a reduced state/mixture grid and 10 EM iterations for the "
             "DAG-HMM and for --paper-settings."
+        ),
+    )
+    parser.add_argument(
+        "--hmm-grid",
+        action="store_true",
+        help=(
+            "Score the DAG-HMM and class-specific HMM over states and mixtures. "
+            "Writes to <results-dir>/hmm-state-mix."
         ),
     )
     parser.add_argument(
@@ -181,6 +190,16 @@ def main(argv: list[str] | None = None) -> int:
             sequences,
             recordings,
             results_dir=args.results_dir / "one-cat",
+            n_jobs=args.n_jobs,
+            seed=args.seed,
+        )
+        return 0
+
+    if args.hmm_grid:
+        run_hmm_state_mix(
+            sequences,
+            recordings,
+            results_dir=args.results_dir / "hmm-state-mix",
             n_jobs=args.n_jobs,
             seed=args.seed,
         )

@@ -44,6 +44,53 @@ The RBF-SVM is 2.6 points under the paper, and the flat class-specific HMM is 6.
 
 A later screen of nine settings is in `results/search/summary.json`: MFCC only, modulation only, both feature sets, left-to-right topology, no scaling, per-utterance centering, length-normalized likelihood, and a fixed 0.5 s handle cut in place of the Sohn trim. Each screen held the HMM at 5 states, 2 mixtures, and 10 EM iterations. The closest screen was MFCC after the handle cut. Its full grid, in `results/search/best-full/`, scored DAG-HMM 70.68% ± 11.11, class-specific HMM 70.00% ± 11.12, and RBF-SVM 73.86% ± 5.79, a gap of 40.9 points. Food recall stayed at 59.78%. Left-to-right and modulation-only were the weakest screens. Length normalization did not change the screen decisions. The original full grid above is still the closest run.
 
+### RBF-SVM C and gamma
+
+`python main.py --svm-grid` scores every pair below on the same 440 clips and stratified 10-fold split. The kernel stays RBF, and each clip stays the mean and standard deviation of its frames. The full record is `results/svm-c-gamma/metrics.json`. `C=10`, `C=100`, and `C=1000` with `gamma=0.1` tie at 80.23% ± 5.36.
+
+| C | gamma | Accuracy | Macro-F1 |
+| --- | --- | --- | --- |
+| 0.01 | scale | 50.23% ± 0.72 | 22.29% |
+| 0.01 | 0.0001 | 50.23% ± 0.72 | 22.29% |
+| 0.01 | 0.001 | 50.23% ± 0.72 | 22.29% |
+| 0.01 | 0.01 | 50.23% ± 0.72 | 22.29% |
+| 0.01 | 0.1 | 50.23% ± 0.72 | 22.29% |
+| 0.01 | 1 | 50.23% ± 0.72 | 22.29% |
+| 0.1 | scale | 50.23% ± 0.72 | 22.29% |
+| 0.1 | 0.0001 | 50.23% ± 0.72 | 22.29% |
+| 0.1 | 0.001 | 50.23% ± 0.72 | 22.29% |
+| 0.1 | 0.01 | 50.23% ± 0.72 | 22.29% |
+| 0.1 | 0.1 | 50.23% ± 0.72 | 22.29% |
+| 0.1 | 1 | 50.23% ± 0.72 | 22.29% |
+| 1 | scale | 68.18% ± 3.71 | 60.15% |
+| 1 | 0.0001 | 50.23% ± 0.72 | 22.29% |
+| 1 | 0.001 | 50.23% ± 0.72 | 22.29% |
+| 1 | 0.01 | 67.05% ± 5.38 | 58.20% |
+| 1 | 0.1 | 78.86% ± 6.16 | 74.43% |
+| 1 | 1 | 50.23% ± 0.72 | 22.29% |
+| 10 | scale | 78.64% ± 6.36 | 74.11% |
+| 10 | 0.0001 | 50.23% ± 0.72 | 22.29% |
+| 10 | 0.001 | 67.73% ± 5.23 | 59.78% |
+| 10 | 0.01 | 78.18% ± 5.69 | 73.25% |
+| 10 | 0.1 | 80.23% ± 5.36 | 76.89% |
+| 10 | 1 | 50.23% ± 0.72 | 22.29% |
+| 100 | scale | 77.27% ± 6.34 | 72.73% |
+| 100 | 0.0001 | 68.86% ± 4.68 | 61.27% |
+| 100 | 0.001 | 75.68% ± 4.29 | 70.55% |
+| 100 | 0.01 | 76.14% ± 5.59 | 71.24% |
+| 100 | 0.1 | 80.23% ± 5.36 | 76.89% |
+| 100 | 1 | 50.23% ± 0.72 | 22.29% |
+| 1000 | scale | 77.27% ± 6.34 | 72.73% |
+| 1000 | 0.0001 | 73.86% ± 6.18 | 68.36% |
+| 1000 | 0.001 | 77.95% ± 1.87 | 73.55% |
+| 1000 | 0.01 | 76.36% ± 5.79 | 71.45% |
+| 1000 | 0.1 | 80.23% ± 5.36 | 76.89% |
+| 1000 | 1 | 50.23% ± 0.72 | 22.29% |
+
+![RBF-SVM accuracy for every C and gamma pair](results/svm-c-gamma/accuracy_heatmap.png)
+
+![RBF-SVM accuracy against C, one line per gamma](results/svm-c-gamma/accuracy_by_c.png)
+
 ## One-cat transfer
 
 `python main.py --one-cat` trains each cat that has at least one food, isolation, and brushing clip, then scores the other cats. Eleven of the 21 cats are missing a context and are skipped. The report is `results/one-cat/summary.json`. The HMM is frozen at 3 states and 1 mixture, and uses fewer states when a class has too few clips for that size (`BRA01`, `CAN01`, and `REG01` used 1 state; `MAG01` used 2). The run took about 2 minutes.
@@ -95,6 +142,7 @@ python main.py --smoke
 python main.py --data-dir data/raw --cache data/features_cache.npz
 python main.py --quick
 python main.py --baselines-only
+python main.py --svm-grid
 python main.py --paper-settings
 python main.py --group-by-cat
 python main.py --one-cat
@@ -105,6 +153,8 @@ python main.py --one-cat
 `--quick` searches fewer HMM settings (`states` in {3, 5}, `mixtures` in {1, 2}, 10 EM iterations) on the DAG-HMM, and on the class-specific HMM when `--paper-settings` is set.
 
 `--baselines-only` fits the DAG-HMM, class-specific HMM, and RBF-SVM at library defaults and writes `results/default-baselines/`.
+
+`--svm-grid` scores the RBF-SVM on the joint `C` and `gamma` grid and writes `results/svm-c-gamma/`.
 
 `--paper-settings` is the extra experiment. It fits the class-specific HMM and the RBF-SVM on the state, mixture, `C`, and `gamma` grids and writes `results/paper-settings/`. The main command leaves those two models at library defaults.
 

@@ -33,6 +33,7 @@ from src.evaluate import (
     run_one_cat,
     run_search,
     run_smoke,
+    run_svm_c_gamma,
 )
 from src.features import FeatureConfig
 from src.models import ModelConfig, default_baseline_config, quick_model_config
@@ -87,6 +88,14 @@ def build_parser() -> argparse.ArgumentParser:
         help=(
             "Use a reduced state/mixture grid and 10 EM iterations for the "
             "DAG-HMM and for --paper-settings."
+        ),
+    )
+    parser.add_argument(
+        "--svm-grid",
+        action="store_true",
+        help=(
+            "Score the RBF-SVM over a joint C and gamma grid. "
+            "Writes to <results-dir>/svm-c-gamma."
         ),
     )
     parser.add_argument(
@@ -173,6 +182,15 @@ def main(argv: list[str] | None = None) -> int:
             recordings,
             results_dir=args.results_dir / "one-cat",
             n_jobs=args.n_jobs,
+            seed=args.seed,
+        )
+        return 0
+
+    if args.svm_grid:
+        run_svm_c_gamma(
+            sequences,
+            recordings,
+            results_dir=args.results_dir / "svm-c-gamma",
             seed=args.seed,
         )
         return 0

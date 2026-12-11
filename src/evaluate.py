@@ -20,6 +20,7 @@ import numpy as np
 from numpy.typing import NDArray
 from sklearn.metrics import f1_score, precision_recall_fscore_support
 from sklearn.model_selection import GroupKFold, StratifiedKFold
+from sklearn.svm import SVC
 from sklearn.preprocessing import StandardScaler
 from tqdm import tqdm
 
@@ -46,6 +47,7 @@ from src.models import (
     UtteranceRbfSVM,
     child_pair,
     default_baseline_config,
+    pool_utterance,
 )
 
 PAPER_ACCURACY = {
@@ -533,6 +535,116 @@ def run_default_baselines(
         mean = 100.0 * float(block["mean"])
         std = 100.0 * float(block["std"])
         print(f"{title} (library defaults): {mean:.2f}% ± {std:.2f}%  macro-F1 {float(report['macro_f1']):.2f}%")
+    return metrics
+
+
+SVM_C_GRID: tuple[float, ...] = (0.01, 0.1, 1.0, 10.0, 100.0, 1000.0)
+SVM_GAMMA_GRID: tuple[float | str, ...] = ("scale", 0.0001, 0.001, 0.01, 0.1, 1.0)
+
+
+def run_svm_c_gamma(
+    sequences: list[NDArray[np.floating]],
+    recordings: list[Recording],
+    results_dir: Path,
+    seed: int,
+) -> dict[str, object]:
+    """Score each ``C`` and ``gamma`` pair on the outer 10-fold split.
+
+    The kernel stays RBF and each clip stays the mean and standard deviation
+    of its frames. ``C`` and ``gamma`` are scored together because the useful
+    pairs lie on a diagonal of the two axes.
+    """
+
+    labels = np.asarray([recording.label for recording in recordings], dtype=str)
+    groups = np.asarray([recording.cat_id for recording in recordings], dtype=str)
+    splits = make_splits(labels, groups, group_by_cat=False, seed=seed)
+    pooled: list[tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.str_], NDArray[np.str_]]] = []
+    for train_idx, test_idx in splits:
+        train_sequences = [sequences[int(index)] for index in train_idx]
+        test_sequences = [sequences[int(index)] for index in test_idx]
+        train_scaled, test_scaled = scale_sequences(train_sequences, test_sequences)
+        pooled.append(
+            (
+                np.vstack([pool_utterance(sequence) for sequence in train_scaled]),
+                np.vstack([pool_utterance(sequence) for sequence in test_scaled]),
+                labels[train_idx],
+                labels[test_idx],
+            )
+        )
+
+    rows: list[dict[str, object]] = []
+    pairs = [(c_value, gamma) for c_value in SVM_C_GRID for gamma in SVM_GAMMA_GRID]
+    for c_value, gamma in tqdm(pairs, desc="svm C-gamma"):
+        scores: list[float] = []
+        predicted: list[str] = []
+        truth: list[str] = []
+        for train_x, test_x, train_y, test_y in pooled:
+            model = SVC(kernel="rbf", C=float(c_value), gamma=gamma)
+            model.fit(train_x, train_y)
+            pred = np.asarray(model.predict(test_x), dtype=str)
+            scores.append(_accuracy(pred, test_y))
+            predicted.extend(str(label) for label in pred)
+            truth.extend(str(label) for label in test_y)
+        report = _f1_report(truth, predicted)
+        rows.append(
+            {
+                "C": float(c_value),
+                "gamma": gamma if isinstance(gamma, str) else float(gamma),
+                "accuracy": _summarize(scores),
+                "macro_f1": float(report["macro_f1"]),
+                "weighted_f1": float(report["weighted_f1"]),
+                "per_class_f1": {
+                    label: float(report["per_class"][label]["f1"])
+                    for label in LABELS
+                },
+            }
+        )
+
+    ranked = sorted(
+        rows,
+        key=lambda row: (
+            -float(row["accuracy"]["mean"]),
+            -float(row["macro_f1"]),
+            float(row["C"]),
+        ),
+    )
+    best = ranked[0]
+    metrics: dict[str, object] = {
+        "kernel": "rbf",
+        "clip_vector": "mean and standard deviation",
+        "n_recordings": len(recordings),
+        "seed": seed,
+        "C_grid": list(SVM_C_GRID),
+        "gamma_grid": [value if isinstance(value, str) else float(value) for value in SVM_GAMMA_GRID],
+        "best": {
+            "C": best["C"],
+            "gamma": best["gamma"],
+            "accuracy_mean": best["accuracy"]["mean"],
+            "accuracy_std": best["accuracy"]["std"],
+            "macro_f1": best["macro_f1"],
+        },
+        "ranked": ranked,
+    }
+    results_dir = Path(results_dir)
+    results_dir.mkdir(parents=True, exist_ok=True)
+    json_path = results_dir / "metrics.json"
+    json_path.write_text(json.dumps(metrics, indent=2), encoding="utf-8")
+    print(f"\nWrote {json_path}")
+    print(
+        f"Best pair: C={best['C']}  gamma={best['gamma']}  "
+        f"accuracy {100.0 * float(best['accuracy']['mean']):.2f}% ± "
+        f"{100.0 * float(best['accuracy']['std']):.2f}%  "
+        f"macro-F1 {float(best['macro_f1']):.2f}%"
+    )
+    print("\nTop 5 pairs:")
+    for row in ranked[:5]:
+        accuracy = row["accuracy"]
+        assert isinstance(accuracy, dict)
+        print(
+            f"  C={row['C']:<7} gamma={str(row['gamma']):<8} "
+            f"{100.0 * float(accuracy['mean']):6.2f}% ± {100.0 * float(accuracy['std']):5.2f}  "
+            f"macro-F1 {float(row['macro_f1']):.2f}%"
+        )
     return metrics
 
 

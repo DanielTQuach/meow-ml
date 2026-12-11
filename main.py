@@ -29,12 +29,13 @@ from src.evaluate import (
     evaluate,
     handle_cut_features,
     prepare_features,
+    run_default_baselines,
     run_one_cat,
     run_search,
     run_smoke,
 )
 from src.features import FeatureConfig
-from src.models import ModelConfig, quick_model_config
+from src.models import ModelConfig, default_baseline_config, quick_model_config
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -83,7 +84,27 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--quick",
         action="store_true",
-        help="Use a reduced state/mixture grid and 10 EM iterations.",
+        help=(
+            "Use a reduced state/mixture grid and 10 EM iterations for the "
+            "DAG-HMM and for --paper-settings."
+        ),
+    )
+    parser.add_argument(
+        "--baselines-only",
+        action="store_true",
+        help=(
+            "Fit the DAG-HMM, class-specific HMM, and RBF-SVM at library defaults. "
+            "Writes to <results-dir>/default-baselines."
+        ),
+    )
+    parser.add_argument(
+        "--paper-settings",
+        action="store_true",
+        help=(
+            "Extra experiment: fit the class-specific HMM and RBF-SVM on the "
+            "state, mixture, and SVM grids instead of library defaults. "
+            "Writes to <results-dir>/paper-settings."
+        ),
     )
     parser.add_argument(
         "--smoke",
@@ -156,6 +177,16 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
 
+    if args.baselines_only:
+        run_default_baselines(
+            sequences,
+            recordings,
+            results_dir=args.results_dir / "default-baselines",
+            n_jobs=args.n_jobs,
+            seed=args.seed,
+        )
+        return 0
+
     if args.search:
         handle_sequences = handle_cut_features(
             recordings, args.cache.with_name("features_cache_handles.npz")
@@ -174,12 +205,19 @@ def main(argv: list[str] | None = None) -> int:
         model_config = quick_model_config(n_jobs=args.n_jobs, seed=args.seed)
     else:
         model_config = ModelConfig(n_jobs=args.n_jobs, seed=args.seed)
+    if args.paper_settings:
+        results_dir = args.results_dir / "paper-settings"
+        baseline_config = model_config
+    else:
+        results_dir = args.results_dir
+        baseline_config = default_baseline_config(n_jobs=args.n_jobs, seed=args.seed)
     evaluate(
         sequences,
         recordings,
-        results_dir=args.results_dir,
+        results_dir=results_dir,
         group_by_cat=args.group_by_cat,
         model_config=model_config,
+        baseline_config=baseline_config,
     )
     return 0
 

@@ -3,9 +3,10 @@
 Hidden Markov models are ``hmmlearn`` diagonal ``GMMHMM``s. Mixture weights
 are included (``init_params='stmcw'`` and ``params='stmcw'``). hmmlearn 0.3
 does not allocate ``weights_`` unless ``w`` is present, and EM has to update
-those weights for a mixture emission. K-means initialization is capped at 50
-iterations, matching the paper, by wrapping the ``KMeans`` objects hmmlearn
-constructs internally.
+those weights for a mixture emission. For the paper-settings experiment,
+k-means initialization is capped at 50 iterations by wrapping the ``KMeans``
+objects hmmlearn constructs internally. Library-default baselines leave that
+cap at scikit-learn's 300 iterations.
 
 The three-class problem is split into the pairs (F, I), (F, B), and (I, B).
 On an inner stratified holdout of the training fold, each pair is tuned over
@@ -13,8 +14,11 @@ states and mixture components. The most accurate pair becomes the root and
 eliminates the losing class. The child node then compares the winner with the
 remaining class.
 
-Baselines are a flat three-model GMM-HMM and an RBF-SVM on the mean and
-standard deviation of each utterance.
+The baselines are the same two model families with library defaults: one
+``GMMHMM`` per class (1 state, 1 mixture, 10 EM iterations, tolerance 0.01)
+and an RBF-SVM (``C=1``, ``gamma='scale'``) on the mean and standard deviation
+of each utterance. Searching states, mixtures, ``C``, and ``gamma`` is a
+separate paper-settings experiment, not the baseline.
 """
 
 from __future__ import annotations
@@ -50,10 +54,11 @@ class ModelConfig:
     svm_gamma: tuple[float | str, ...] = ("scale", 0.01, 0.001)
     topology: str = "ergodic"
     length_normalize: bool = False
+    settings: str = "paper"
 
 
 def quick_model_config(n_jobs: int = 6, seed: int = 42) -> ModelConfig:
-    """Smaller grid used by ``--quick`` to check the pipeline."""
+    """Smaller paper-settings grid used by ``--quick`` to check the pipeline."""
 
     return ModelConfig(
         state_grid=(3, 5),
@@ -61,6 +66,30 @@ def quick_model_config(n_jobs: int = 6, seed: int = 42) -> ModelConfig:
         n_iter=10,
         n_jobs=n_jobs,
         seed=seed,
+        settings="paper",
+    )
+
+
+def default_baseline_config(n_jobs: int = 6, seed: int = 42) -> ModelConfig:
+    """Library defaults for the class-specific HMM and the RBF-SVM.
+
+    ``GMMHMM`` defaults are 1 state, 1 mixture, 10 EM iterations, and tolerance
+    0.01. ``SVC`` defaults are ``C=1`` and ``gamma='scale'``. ``random_state``
+    is still set from ``seed`` so a fold can be repeated. These models do not
+    search the paper's state, mixture, ``C``, or ``gamma`` grids.
+    """
+
+    return ModelConfig(
+        state_grid=(1,),
+        mix_grid=(1,),
+        n_iter=10,
+        tol=0.01,
+        kmeans_max_iter=300,
+        n_jobs=n_jobs,
+        seed=seed,
+        svm_C=(1.0,),
+        svm_gamma=("scale",),
+        settings="default",
     )
 
 
@@ -142,6 +171,7 @@ def fit_gmmhmm(
     min_covar: float,
     seed: int,
     topology: str = "ergodic",
+    kmeans_max_iter: int = 50,
 ) -> PaperGMMHMM:
     """Fit one class-conditional model on already scaled sequences."""
 
@@ -162,7 +192,7 @@ def fit_gmmhmm(
         implementation="log",
         verbose=False,
     )
-    model.kmeans_max_iter = 50
+    model.kmeans_max_iter = kmeans_max_iter
     if left_to_right:
         _force_left_to_right(model)
     stacked = np.vstack(usable)
@@ -238,6 +268,7 @@ def _score_config(
     fold_seed: int,
     topology: str,
     length_normalize: bool,
+    kmeans_max_iter: int,
 ) -> dict[str, object]:
     """Train one grid cell and return its inner-validation accuracy."""
 
@@ -270,6 +301,7 @@ def _score_config(
                 min_covar,
                 model_seed(fold_seed, n_components, n_mix, class_index),
                 topology,
+                kmeans_max_iter,
             )
         correct = 0
         total = 0
@@ -338,6 +370,7 @@ def _run_grid(
                     fold_seed,
                     config.topology,
                     config.length_normalize,
+                    config.kmeans_max_iter,
                 )
             )
     if not tasks:
@@ -372,6 +405,7 @@ def _fit_classes(
                 config.min_covar,
                 model_seed(fold_seed, n_components, n_mix, class_index),
                 config.topology,
+                config.kmeans_max_iter,
             )
         )
     fitted = Parallel(n_jobs=min(config.n_jobs, len(jobs)))(jobs)
@@ -446,7 +480,11 @@ class DAGHMM:
 
 
 class ClassSpecificHMM:
-    """Three GMM-HMMs. The class with the highest log-likelihood wins."""
+    """Three GMM-HMMs. The class with the highest log-likelihood wins.
+
+    ``settings='default'`` fits hmmlearn's defaults and does not search a grid.
+    ``settings='paper'`` selects states and mixtures on an inner holdout.
+    """
 
     def __init__(self, config: ModelConfig | None = None) -> None:
         self.config = config or ModelConfig()
@@ -464,6 +502,16 @@ class ClassSpecificHMM:
         features = [np.asarray(sequence, dtype=np.float64) for sequence in sequences]
         encoded = _as_str_array(labels)
         fold_seed = self.config.seed + int(fold_index)
+        if self.config.settings == "default":
+            self.n_components = 1
+            self.n_mix = 1
+            self.val_accuracy = None
+            self.models = _fit_classes(
+                features, encoded, LABELS, 1, 1, self.config, fold_seed
+            )
+            return self
+        if self.config.settings != "paper":
+            raise ValueError(f"Unknown model settings {self.config.settings!r}.")
         train_idx, val_idx = inner_split(
             encoded, self.config.inner_val_fraction, fold_seed
         )
@@ -504,7 +552,11 @@ def pool_utterance(sequence: NDArray[np.floating]) -> NDArray[np.float64]:
 
 
 class UtteranceRbfSVM:
-    """RBF-SVM on utterance-level mean and standard deviation."""
+    """RBF-SVM on utterance-level mean and standard deviation.
+
+    ``settings='default'`` is ``SVC()``. ``settings='paper'`` searches ``C`` and
+    ``gamma`` on the training fold.
+    """
 
     def __init__(self, config: ModelConfig | None = None) -> None:
         self.config = config or ModelConfig()
@@ -520,6 +572,15 @@ class UtteranceRbfSVM:
         del fold_index
         features = np.vstack([pool_utterance(sequence) for sequence in sequences])
         encoded = _as_str_array(labels)
+        if self.config.settings == "default":
+            model = SVC()
+            with threadpool_limits(limits=1):
+                model.fit(features, encoded)
+            self.model = model
+            self.best_params_ = {"C": model.C, "gamma": model.gamma}
+            return self
+        if self.config.settings != "paper":
+            raise ValueError(f"Unknown model settings {self.config.settings!r}.")
         counts = np.unique(encoded, return_counts=True)[1]
         min_count = int(np.min(counts))
         base = SVC(kernel="rbf", random_state=self.config.seed)

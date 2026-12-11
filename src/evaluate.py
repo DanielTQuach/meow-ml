@@ -1,8 +1,10 @@
 """Cross-validation, reporting, and the synthetic smoke test.
 
 The outer split is stratified 10-fold on recordings, with a fixed seed, and
-the same indices are used for the DAG-HMM, the class-specific HMM, and the
-RBF-SVM. ``--group-by-cat`` replaces that split with ``GroupKFold`` on the
+the same indices are used for the DAG-HMM and the two baselines. Those
+baselines are a class-specific HMM and an RBF-SVM at library defaults.
+``--paper-settings`` replaces the defaults with the state, mixture, and SVM
+grids. ``--group-by-cat`` replaces the outer split with ``GroupKFold`` on the
 cat id. ``--one-cat`` trains each three-context cat alone and scores the
 other cats of the same breed and of the other breed. The scaler for a fold
 is fit on that fold's training frames only.
@@ -43,6 +45,7 @@ from src.models import (
     ModelConfig,
     UtteranceRbfSVM,
     child_pair,
+    default_baseline_config,
 )
 
 PAPER_ACCURACY = {
@@ -204,6 +207,7 @@ def _f1_report(
 
 
 def _print_summary(metrics: dict[str, object]) -> None:
+    baseline_settings = str(metrics.get("baseline_settings", "paper"))
     names = (
         ("dag_hmm", "DAG-HMM"),
         ("class_specific_hmm", "Class-specific HMM"),
@@ -215,8 +219,11 @@ def _print_summary(metrics: dict[str, object]) -> None:
         assert isinstance(block, dict)
         mean = 100.0 * float(block["mean"])
         std = 100.0 * float(block["std"])
-        paper = PAPER_ACCURACY[key]
-        print(f"{title} accuracy: {mean:.2f}% ± {std:.2f}%  (paper {paper:.2f}%)")
+        if key == "dag_hmm" or baseline_settings == "paper":
+            paper = PAPER_ACCURACY[key]
+            print(f"{title} accuracy: {mean:.2f}% ± {std:.2f}%  (paper {paper:.2f}%)")
+        else:
+            print(f"{title} (library defaults): {mean:.2f}% ± {std:.2f}%")
 
     print("\nDAG-HMM confusion matrix (row-normalized %):")
     header = "        " + " ".join(f"{label:>8}" for label in LABELS)
@@ -269,12 +276,19 @@ def evaluate(
     results_dir: Path,
     group_by_cat: bool = False,
     model_config: ModelConfig | None = None,
+    baseline_config: ModelConfig | None = None,
     feature_view: str = "both",
     scaler_mode: str = "fold",
 ) -> dict[str, object]:
-    """Run the outer cross-validation and write the report files."""
+    """Run the outer cross-validation and write the report files.
+
+    ``model_config`` trains the DAG-HMM. ``baseline_config`` trains the
+    class-specific HMM and the RBF-SVM. When it is omitted, those two models
+    use ``model_config`` as well, which is the paper-settings experiment.
+    """
 
     config = model_config or ModelConfig()
+    comparison = baseline_config or config
     prepared = slice_feature_view(sequences, feature_view)
     if scaler_mode == "utterance":
         prepared = center_utterances(prepared)
@@ -303,10 +317,12 @@ def evaluate(
             train_scaled, test_scaled = train_sequences, test_sequences
 
         dag = DAGHMM(config).fit(train_scaled, train_labels, fold_index=fold_index)
-        class_hmm = ClassSpecificHMM(config).fit(
+        class_hmm = ClassSpecificHMM(comparison).fit(
             train_scaled, train_labels, fold_index=fold_index
         )
-        svm = UtteranceRbfSVM(config).fit(train_scaled, train_labels, fold_index=fold_index)
+        svm = UtteranceRbfSVM(comparison).fit(
+            train_scaled, train_labels, fold_index=fold_index
+        )
 
         dag_pred = dag.predict(test_scaled)
         hmm_pred = class_hmm.predict(test_scaled)
@@ -324,10 +340,11 @@ def evaluate(
 
         root = dag.root
         root_name = "none" if root is None else f"{root[0]}-vs-{root[1]}"
+        baseline_label = "default" if comparison.settings == "default" else "paper"
         print(
             f"Fold {fold_index + 1}/{len(splits)}: "
-            f"DAG {dag_acc:.2%}  HMM {hmm_acc:.2%}  SVM {svm_acc:.2%}  "
-            f"root {root_name}"
+            f"DAG {dag_acc:.2%}  HMM-{baseline_label} {hmm_acc:.2%}  "
+            f"SVM-{baseline_label} {svm_acc:.2%}  root {root_name}"
         )
         fold_details.append(
             {
@@ -363,6 +380,7 @@ def evaluate(
         "scaler_mode": scaler_mode,
         "topology": config.topology,
         "length_normalize": config.length_normalize,
+        "baseline_settings": comparison.settings,
         "n_recordings": len(recordings),
         "dag_hmm": _summarize(dag_scores),
         "class_specific_hmm": _summarize(hmm_scores),
@@ -381,6 +399,140 @@ def evaluate(
     }
     _print_summary(metrics)
     _write_reports(metrics, Path(results_dir))
+    return metrics
+
+
+def run_default_baselines(
+    sequences: list[NDArray[np.floating]],
+    recordings: list[Recording],
+    results_dir: Path,
+    n_jobs: int,
+    seed: int,
+) -> dict[str, object]:
+    """Score the DAG-HMM, class-specific HMM, and RBF-SVM at library defaults.
+
+    Each HMM node is one state, one mixture, 10 EM iterations, and tolerance
+    0.01. The DAG still uses the inner holdout to choose its root pair. The
+    SVM is ``SVC()`` with ``C=1`` and ``gamma='scale'``.
+    """
+
+    config = default_baseline_config(n_jobs=n_jobs, seed=seed)
+    labels = np.asarray([recording.label for recording in recordings], dtype=str)
+    groups = np.asarray([recording.cat_id for recording in recordings], dtype=str)
+    splits = make_splits(labels, groups, group_by_cat=False, seed=config.seed)
+    dag_scores: list[float] = []
+    hmm_scores: list[float] = []
+    svm_scores: list[float] = []
+    dag_predicted: list[str] = []
+    hmm_predicted: list[str] = []
+    svm_predicted: list[str] = []
+    truth: list[str] = []
+    fold_details: list[dict[str, object]] = []
+
+    for fold_index, (train_idx, test_idx) in enumerate(tqdm(splits, desc="default baselines")):
+        train_sequences = [sequences[int(index)] for index in train_idx]
+        test_sequences = [sequences[int(index)] for index in test_idx]
+        train_labels = labels[train_idx]
+        test_labels = labels[test_idx]
+        train_scaled, test_scaled = scale_sequences(train_sequences, test_sequences)
+        dag = DAGHMM(config).fit(train_scaled, train_labels, fold_index=fold_index)
+        class_hmm = ClassSpecificHMM(config).fit(
+            train_scaled, train_labels, fold_index=fold_index
+        )
+        svm = UtteranceRbfSVM(config).fit(train_scaled, train_labels, fold_index=fold_index)
+        dag_pred = dag.predict(test_scaled)
+        hmm_pred = class_hmm.predict(test_scaled)
+        svm_pred = svm.predict(test_scaled)
+        dag_acc = _accuracy(dag_pred, test_labels)
+        hmm_acc = _accuracy(hmm_pred, test_labels)
+        svm_acc = _accuracy(svm_pred, test_labels)
+        dag_scores.append(dag_acc)
+        hmm_scores.append(hmm_acc)
+        svm_scores.append(svm_acc)
+        truth.extend(str(label) for label in test_labels)
+        dag_predicted.extend(str(label) for label in dag_pred)
+        hmm_predicted.extend(str(label) for label in hmm_pred)
+        svm_predicted.extend(str(label) for label in svm_pred)
+        root = dag.root
+        root_name = "none" if root is None else f"{root[0]}-vs-{root[1]}"
+        print(
+            f"Fold {fold_index + 1}/{len(splits)}: "
+            f"DAG-default {dag_acc:.2%}  HMM-default {hmm_acc:.2%}  "
+            f"SVM-default {svm_acc:.2%}  root {root_name}",
+            flush=True,
+        )
+        fold_details.append(
+            {
+                "fold": fold_index,
+                "dag_hmm": dag_acc,
+                "class_specific_hmm": hmm_acc,
+                "rbf_svm": svm_acc,
+                "root_pair": list(root) if root is not None else None,
+                "pair_params": {
+                    f"{pair[0]}-vs-{pair[1]}": list(params)
+                    for pair, params in dag.pair_params.items()
+                },
+                "class_specific_params": [class_hmm.n_components, class_hmm.n_mix],
+                "svm_params": svm.best_params_,
+            }
+        )
+
+    dag_f1 = _f1_report(truth, dag_predicted)
+    hmm_f1 = _f1_report(truth, hmm_predicted)
+    svm_f1 = _f1_report(truth, svm_predicted)
+    metrics: dict[str, object] = {
+        "baseline_settings": "default",
+        "n_recordings": len(recordings),
+        "seed": seed,
+        "scaler_mode": "fold",
+        "feature_view": "both",
+        "dag_hmm": {
+            **_summarize(dag_scores),
+            "n_components": 1,
+            "n_mix": 1,
+            "n_iter": config.n_iter,
+            "tol": config.tol,
+            "kmeans_max_iter": config.kmeans_max_iter,
+            "covariance_type": "diag",
+        },
+        "class_specific_hmm": {
+            **_summarize(hmm_scores),
+            "n_components": 1,
+            "n_mix": 1,
+            "n_iter": config.n_iter,
+            "tol": config.tol,
+            "kmeans_max_iter": config.kmeans_max_iter,
+            "covariance_type": "diag",
+        },
+        "rbf_svm": {
+            **_summarize(svm_scores),
+            "C": 1.0,
+            "gamma": "scale",
+            "kernel": "rbf",
+        },
+        "f1": {
+            "dag_hmm": dag_f1,
+            "class_specific_hmm": hmm_f1,
+            "rbf_svm": svm_f1,
+        },
+        "folds": fold_details,
+    }
+    results_dir = Path(results_dir)
+    results_dir.mkdir(parents=True, exist_ok=True)
+    json_path = results_dir / "metrics.json"
+    json_path.write_text(json.dumps(metrics, indent=2), encoding="utf-8")
+    print(f"\nWrote {json_path}")
+    for key, title in (
+        ("dag_hmm", "DAG-HMM"),
+        ("class_specific_hmm", "Class-specific HMM"),
+        ("rbf_svm", "RBF-SVM"),
+    ):
+        block = metrics[key]
+        report = metrics["f1"][key]
+        assert isinstance(block, dict) and isinstance(report, dict)
+        mean = 100.0 * float(block["mean"])
+        std = 100.0 * float(block["std"])
+        print(f"{title} (library defaults): {mean:.2f}% ± {std:.2f}%  macro-F1 {float(report['macro_f1']):.2f}%")
     return metrics
 
 
@@ -479,7 +631,14 @@ def run_smoke() -> None:
     dag = DAGHMM(config).fit(sequences, labels, fold_index=0)
     class_hmm = ClassSpecificHMM(config).fit(sequences, labels, fold_index=0)
     svm = UtteranceRbfSVM(config).fit(sequences, labels, fold_index=0)
-    for model in (dag, class_hmm, svm):
+    defaults = default_baseline_config(n_jobs=1, seed=42)
+    default_hmm = ClassSpecificHMM(defaults).fit(sequences, labels, fold_index=0)
+    default_svm = UtteranceRbfSVM(defaults).fit(sequences, labels, fold_index=0)
+    if default_hmm.n_components != 1 or default_hmm.n_mix != 1 or default_hmm.val_accuracy is not None:
+        raise AssertionError("Default class-specific HMM did not stay at library defaults.")
+    if default_svm.best_params_ != {"C": 1.0, "gamma": "scale"}:
+        raise AssertionError(f"Default SVM params were {default_svm.best_params_}.")
+    for model in (dag, class_hmm, svm, default_hmm, default_svm):
         predicted = model.predict(sequences)
         if len(predicted) != len(sequences) or not set(predicted).issubset(set(LABELS)):
             raise AssertionError(f"{type(model).__name__} returned invalid labels.")

@@ -14,7 +14,21 @@ Published DAG-HMM recalls: waiting for food (`F`) 100%, isolation (`I`) 92.59%, 
 
 ## Measured results
 
-The full grid is in `results/metrics.json`. It uses all 440 clips (`F` 92, `I` 221, `B` 127), stratified 10-fold with `random_state=42`, the 116-dimensional MFCC plus temporal-modulation cache, fold-wise z-scoring fit on training frames only, ergodic diagonal GMM-HMMs scored with raw log-likelihood, and a grid of 3–7 states, 1–4 mixtures, and 25 EM iterations.
+### Library-default baselines
+
+`python main.py --baselines-only` fits all three models on the same 440 clips, stratified 10-fold with `random_state=42`, the 116-dimensional feature cache, and fold-wise z-scoring. Each HMM is an hmmlearn `GMMHMM` at library defaults: 1 state, 1 mixture, 10 EM iterations, tolerance 0.01. The DAG still picks its root pair on the inner holdout. The RBF-SVM is `SVC()` with `C=1` and `gamma='scale'`. The report is `results/default-baselines/metrics.json`. The run took about 75 seconds.
+
+| Model | Accuracy | Macro-F1 |
+| --- | --- | --- |
+| DAG-HMM | 46.82% ± 8.24 | 43.09% |
+| Class-specific GMM-HMM | 46.82% ± 8.24 | 43.09% |
+| RBF-SVM | 68.18% ± 3.71 | 60.15% |
+
+At these defaults the DAG-HMM and the class-specific HMM agreed on every fold. Per-class F1 for both is food 39.9%, isolation 61.9%, and brushing 27.6%. For the SVM it is food 39.7%, isolation 80.7%, and brushing 60.1%. Fold accuracy ran from 38.6% to 63.6% for the two HMMs and from 61.4% to 75.0% for the SVM. Always predicting isolation scores 50.2% accuracy, and both default HMMs land under that.
+
+### Paper-settings experiment
+
+The table below is the earlier grid search in `results/metrics.json`. It uses the same clips, split, features, and fold-wise z-scoring, with ergodic diagonal GMM-HMMs scored by raw log-likelihood. The DAG-HMM, the class-specific HMM, and the RBF-SVM were each searched over 3–7 states, 1–4 mixtures, and 25 EM iterations; the SVM also searched `C` and `gamma`. Repeat that comparison with `python main.py --paper-settings`, which writes `results/paper-settings/`.
 
 | Model | This run | Paper |
 | --- | --- | --- |
@@ -80,13 +94,19 @@ On a Ryzen 7600X the full 10-fold grid took about 49 minutes with `--n-jobs 6`. 
 python main.py --smoke
 python main.py --data-dir data/raw --cache data/features_cache.npz
 python main.py --quick
+python main.py --baselines-only
+python main.py --paper-settings
 python main.py --group-by-cat
 python main.py --one-cat
 ```
 
 `--smoke` checks the filename parser, silence trimming, the 116-dimensional feature layout, DAG routing, and a tiny model fit. It does not need the corpus.
 
-`--quick` searches fewer HMM settings (`states` in {3, 5}, `mixtures` in {1, 2}, 10 EM iterations) so the wiring can be checked before the full grid.
+`--quick` searches fewer HMM settings (`states` in {3, 5}, `mixtures` in {1, 2}, 10 EM iterations) on the DAG-HMM, and on the class-specific HMM when `--paper-settings` is set.
+
+`--baselines-only` fits the DAG-HMM, class-specific HMM, and RBF-SVM at library defaults and writes `results/default-baselines/`.
+
+`--paper-settings` is the extra experiment. It fits the class-specific HMM and the RBF-SVM on the state, mixture, `C`, and `gamma` grids and writes `results/paper-settings/`. The main command leaves those two models at library defaults.
 
 `--group-by-cat` swaps the stratified recording split for `GroupKFold` on the cat id. Those folds are uneven because a few cats contribute about 50 clips.
 
@@ -100,6 +120,6 @@ Reports are written to `results/metrics.json` and `results/confusion_matrix_dag.
 2. Trim the 0.5 s silence handles with a Sohn et al. (1999) likelihood-ratio detector. An energy and spectral-flatness rule is the fallback. A clip shorter than 150 ms after trimming is expanded around its peak to 300 ms.
 3. Extract 52 MFCC features (12 coefficients, log energy, and three derivatives) and 64 temporal-modulation features (16 gammatone channels by 4 bands from 0–32 Hz). The mel matrix is the HTK scale with Slaney area normalization, the same settings as `librosa.filters.mel(..., htk=True, norm="slaney")`, implemented in-repo so extraction does not import Numba. The modulation window is 160 ms, centered on each 30 ms MFCC frame, because a 30 ms window cannot resolve those modulation frequencies.
 4. Cache the sequences in `data/features_cache.npz`. Inside each fold, `StandardScaler` is fit on training frames only.
-5. Tune pairwise diagonal GMM-HMMs on an inner 20% holdout, place the most accurate pair at the root of the DAG, and compare with a flat 3-class GMM-HMM and an RBF-SVM on utterance mean and standard deviation.
+5. Tune pairwise diagonal GMM-HMMs on an inner 20% holdout and place the most accurate pair at the root of the DAG. The baselines are a flat 3-class GMM-HMM and an RBF-SVM on utterance mean and standard deviation, both at library defaults. `--paper-settings` is the run that searches states, mixtures, `C`, and `gamma` for those two models.
 
 The outer split is `StratifiedKFold(n_splits=10, shuffle=True, random_state=42)`.

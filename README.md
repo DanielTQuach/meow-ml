@@ -184,6 +184,22 @@ Four blocks won the inner split and then scored 53.41% on the test clips, under 
 | SGD | 0.001 | 0.3 | on | 1 | 62.50% | 52.27% | 33.33% |
 | SGD | 0.01 | 0.3 | on | 1 | 58.75% | 63.64% | 54.93% |
 
+### Frozen YAMNet
+
+`python main.py --yamnet` resamples each trimmed clip from 8 kHz to 16 kHz and embeds it with frozen YAMNet. The 4–8 kHz half of YAMNet's mel is empty because the files have no energy there, and those bins stay in the published graph. Frame embeddings are averaged to one 1024-d vector. A logistic head chooses `C` on the inner 20% of each training fold. Ties keep `C=1`. The test clips score every `C` and do not pick the winner. The same stratified 10-fold split is the paper's cross-validation, shared with the other models. The record is `results/yamnet/summary.json`.
+
+The row reported as YAMNet is the inner-split winner of each fold, refit on that fold's training clips. It scores 63.86% ± 6.20 accuracy and 57.48% macro-F1. The library-default head, `C=1` on every fold, scores 62.50% ± 5.69 and 56.28% macro-F1. Majority on the same clips is 50.2% accuracy and 22.3% macro-F1. Per-class F1 for the selected head is food 34.5%, isolation 75.2%, and brushing 62.7%. Four folds kept `C=0.1`, three kept `C=1`, two kept `C=0.01`, and one kept `C=100`.
+
+Inner-split accuracy is what ranks the rows. Each `C` was scored on all ten folds.
+
+| C | Inner accuracy | Test accuracy | Macro-F1 |
+| --- | --- | --- | --- |
+| 0.1 | 61.75% ± 3.55 | 62.95% ± 6.43 | 56.27% |
+| 0.01 | 61.50% ± 3.62 | 63.86% ± 7.22 | 55.29% |
+| 1 | 61.25% ± 3.39 | 62.50% ± 5.69 | 56.28% |
+| 10 | 60.75% ± 3.83 | 60.45% ± 6.17 | 54.54% |
+| 100 | 60.13% ± 2.53 | 60.68% ± 7.27 | 55.31% |
+
 ## One-cat transfer
 
 `python main.py --one-cat` trains each cat that has at least one food, isolation, and brushing clip, then scores the other cats. Eleven of the 21 cats are missing a context and are skipped. The report is `results/one-cat/summary.json`. The HMM is frozen at 3 states and 1 mixture, and uses fewer states when a class has too few clips for that size (`BRA01`, `CAN01`, and `REG01` used 1 state; `MAG01` used 2). The run took about 2 minutes.

@@ -1191,6 +1191,9 @@ def run_smoke() -> None:
             raise AssertionError(f"{type(model).__name__} returned invalid labels.")
     if dag.root not in {("F", "I"), ("F", "B"), ("I", "B")}:
         raise AssertionError(f"DAG root {dag.root} is not a pairwise node.")
+    from src.cnn import smoke_cnn
+
+    smoke_cnn()
     print("Smoke test passed.")
 
 

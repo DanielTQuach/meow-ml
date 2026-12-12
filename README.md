@@ -14,17 +14,18 @@ Published DAG-HMM recalls: waiting for food (`F`) 100%, isolation (`I`) 92.59%, 
 
 ## Measured results
 
-### Library-default baselines
+### Library defaults
 
-`python main.py --baselines-only` fits all three models on the same 440 clips, stratified 10-fold with `random_state=42`, the 116-dimensional feature cache, and fold-wise z-scoring. Each HMM is an hmmlearn `GMMHMM` at library defaults: 1 state, 1 mixture, 10 EM iterations, tolerance 0.01. The DAG still picks its root pair on the inner holdout. The RBF-SVM is `SVC()` with `C=1` and `gamma='scale'`. The report is `results/default-baselines/metrics.json`. The run took about 75 seconds.
+`python main.py --baselines-only` fits all three models on the same 440 clips, stratified 10-fold with `random_state=42`, the 116-dimensional feature cache, and fold-wise z-scoring. Each HMM is an hmmlearn `GMMHMM` at library defaults: 1 state, 1 mixture, 10 EM iterations, tolerance 0.01. The DAG still picks its root pair on the inner holdout. The RBF-SVM is `SVC()` with `C=1` and `gamma='scale'`. The majority row is the baseline: always predict isolation. The other three rows are the same models with the search turned off. The report is `results/default-baselines/metrics.json`. The run took about 75 seconds.
 
 | Model | Accuracy | Macro-F1 |
 | --- | --- | --- |
-| DAG-HMM | 46.82% ± 8.24 | 43.09% |
-| Class-specific GMM-HMM | 46.82% ± 8.24 | 43.09% |
-| RBF-SVM | 68.18% ± 3.71 | 60.15% |
+| Majority (always isolation) | 50.2% | 22.3% |
+| DAG-HMM, library default | 46.82% ± 8.24 | 43.09% |
+| Class-specific GMM-HMM, library default | 46.82% ± 8.24 | 43.09% |
+| RBF-SVM, library default | 68.18% ± 3.71 | 60.15% |
 
-At these defaults the DAG-HMM and the class-specific HMM agreed on every fold. Per-class F1 for both is food 39.9%, isolation 61.9%, and brushing 27.6%. For the SVM it is food 39.7%, isolation 80.7%, and brushing 60.1%. Fold accuracy ran from 38.6% to 63.6% for the two HMMs and from 61.4% to 75.0% for the SVM. Always predicting isolation scores 50.2% accuracy, and both default HMMs land under that.
+At these defaults the DAG-HMM and the class-specific HMM agreed on every fold, so those two rows are one predictor. Both land under the majority class on accuracy and above it on macro-F1, because a one-label guess scores zero on food and brushing. Per-class F1 for both is food 39.9%, isolation 61.9%, and brushing 27.6%. For the SVM it is food 39.7%, isolation 80.7%, and brushing 60.1%. Fold accuracy ran from 38.6% to 63.6% for the two HMMs and from 61.4% to 75.0% for the SVM.
 
 ### Paper-settings experiment
 
@@ -186,6 +187,7 @@ python main.py --baselines-only
 python main.py --svm-grid
 python main.py --hmm-grid
 python main.py --modulation
+python main.py --cnn
 python main.py --paper-settings
 python main.py --group-by-cat
 python main.py --one-cat
@@ -202,6 +204,8 @@ python main.py --one-cat
 `--hmm-grid` scores the DAG-HMM and the class-specific HMM on the state and mixture grid and writes `results/hmm-state-mix/`.
 
 `--modulation` scores MFCC, modulation, and both streams on the same 10 folds. Each stream gets the RBF `C`/`gamma` grid. The HMMs stay at 6 states and 8 mixtures. The report is `results/modulation/summary.json`.
+
+`--cnn` builds a log-mel spectrogram for each trimmed clip and trains a small convolutional network. Screens choose the block count, kernel, mel-band count, and optimizer one at a time, then cross learning rate, dropout, and masking on that network. Winners are chosen on the inner 20% of each training fold. The report is `results/cnn/summary.json`.
 
 `--paper-settings` is the extra experiment. It fits the class-specific HMM and the RBF-SVM on the state, mixture, `C`, and `gamma` grids and writes `results/paper-settings/`. The main command leaves those two models at library defaults.
 

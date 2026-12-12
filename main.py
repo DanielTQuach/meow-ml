@@ -25,6 +25,7 @@ from src.dataset import (
     download_catmeows,
     missing_data_message,
 )
+from src.cnn import run_cnn
 from src.evaluate import (
     evaluate,
     handle_cut_features,
@@ -131,6 +132,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="Run synthetic checks and exit without the corpus.",
     )
     parser.add_argument(
+        "--cnn",
+        action="store_true",
+        help=(
+            "Train a log-mel convolutional network. One-factor screens choose "
+            "blocks, kernel, mel bands, and optimizer, then learning rate, "
+            "dropout, and masking. Writes to <results-dir>/cnn."
+        ),
+    )
+    parser.add_argument(
         "--modulation",
         action="store_true",
         help=(
@@ -188,6 +198,15 @@ def main(argv: list[str] | None = None) -> int:
         f"Found {len(recordings)} recordings "
         f"(F={counts.get('F', 0)}, I={counts.get('I', 0)}, B={counts.get('B', 0)})."
     )
+
+    if args.cnn:
+        run_cnn(
+            recordings,
+            cache_path=args.cache.with_name("spectrogram_cache.npz"),
+            results_dir=args.results_dir / "cnn",
+            seed=args.seed,
+        )
+        return 0
 
     sequences = prepare_features(
         recordings,

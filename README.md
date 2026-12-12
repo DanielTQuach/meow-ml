@@ -133,6 +133,57 @@ The SVM peaks are `C=100`, `gamma=0.1` for MFCC and `C=10`, `gamma=0.1` for modu
 
 ![Accuracy by feature stream](results/modulation/accuracy_by_stream.png)
 
+### Log-mel CNN
+
+`python main.py --cnn` trains a small convolutional network on log-mel spectrograms of the same 440 clips and stratified 10-fold split. Each training fold's inner 20% chooses, in order, the block count, the kernel, the mel-band count, and the optimizer. Learning rate, dropout, and masking are then crossed only on that network. The test clips score every option and do not pick the winner. Later screens use the choices the earlier screens already made on that fold. The record is `results/cnn/summary.json`.
+
+The row reported as the CNN is the inner-split winner of each fold, refit on that fold's training clips. It scores 67.27% ± 12.22 accuracy and 62.35% macro-F1. Majority on the same clips is 50.2% accuracy and 22.3% macro-F1. Per-class F1 is food 47.3%, isolation 78.6%, and brushing 61.2%. Nine folds kept 4 blocks, seven kept 23 mel bands, nine kept Adam, and every fold left masking off. Kernel size split evenly between 3 and 5. Fold accuracy ran from 47.7% to 84.1%.
+
+Inner-split accuracy is what ranks the rows below. Test accuracy and macro-F1 are the scores after refitting that option.
+
+| Blocks | Inner accuracy | Test accuracy | Macro-F1 |
+| --- | --- | --- | --- |
+| 4 | 66.00% ± 5.23 | 53.41% ± 9.04 | 44.19% |
+| 3 | 61.63% ± 3.34 | 60.91% ± 5.55 | 51.27% |
+| 2 | 57.88% ± 1.77 | 57.27% ± 5.12 | 42.27% |
+
+| Kernel | Inner accuracy | Test accuracy | Macro-F1 |
+| --- | --- | --- | --- |
+| 5 | 67.00% ± 5.28 | 60.23% ± 5.79 | 52.00% |
+| 3 | 66.50% ± 5.23 | 53.86% ± 9.22 | 43.80% |
+
+| Mel bands | Inner accuracy | Test accuracy | Macro-F1 |
+| --- | --- | --- | --- |
+| 23 | 73.87% ± 3.09 | 66.82% ± 7.51 | 60.49% |
+| 64 | 69.88% ± 4.14 | 57.27% ± 10.65 | 48.27% |
+| 128 | 62.87% ± 4.93 | 58.86% ± 4.96 | 47.25% |
+
+| Optimizer | Inner accuracy | Test accuracy | Macro-F1 |
+| --- | --- | --- | --- |
+| Adam | 74.12% ± 3.01 | 63.86% ± 8.33 | 56.27% |
+| SGD | 68.75% ± 6.35 | 61.82% ± 12.39 | 55.99% |
+
+Four blocks won the inner split and then scored 53.41% on the test clips, under the 3-block row. Kernel 5, 23 bands, and Adam won both the inner split and the test clips. Each fold scores only the eight training cells of the optimizer it already chose, so the SGD rows are one fold and the Adam rows are the other nine. Adam's higher learning rate is 0.001 and its lower is 0.0003. SGD's are 0.01 and 0.001. Masking lowered the inner accuracy for both optimizers. The 67.27% above is the per-fold winner, not the highest single cell in this table.
+
+| Optimizer | Learning rate | Dropout | Mask | Folds | Inner accuracy | Test accuracy | Macro-F1 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| SGD | 0.01 | 0.5 | off | 1 | 76.25% | 75.00% | 69.34% |
+| SGD | 0.001 | 0.5 | off | 1 | 76.25% | 72.73% | 67.51% |
+| Adam | 0.001 | 0.5 | off | 9 | 74.58% ± 2.80 | 63.13% ± 8.49 | 55.27% |
+| SGD | 0.01 | 0.3 | off | 1 | 73.75% | 75.00% | 69.26% |
+| Adam | 0.0003 | 0.5 | off | 9 | 72.92% ± 5.63 | 67.42% ± 8.88 | 62.08% |
+| Adam | 0.001 | 0.3 | off | 9 | 72.78% ± 6.02 | 59.09% ± 11.97 | 54.47% |
+| Adam | 0.0003 | 0.3 | off | 9 | 71.67% ± 5.45 | 66.92% ± 12.56 | 62.08% |
+| Adam | 0.001 | 0.3 | on | 9 | 66.39% ± 5.71 | 60.35% ± 9.65 | 52.82% |
+| SGD | 0.01 | 0.5 | on | 1 | 66.25% | 56.82% | 41.91% |
+| Adam | 0.0003 | 0.5 | on | 9 | 65.83% ± 4.19 | 60.10% ± 5.10 | 49.41% |
+| SGD | 0.001 | 0.5 | on | 1 | 65.00% | 63.64% | 49.70% |
+| SGD | 0.001 | 0.3 | off | 1 | 65.00% | 59.09% | 53.11% |
+| Adam | 0.0003 | 0.3 | on | 9 | 64.17% ± 3.85 | 56.06% ± 3.41 | 40.75% |
+| Adam | 0.001 | 0.5 | on | 9 | 63.06% ± 3.76 | 58.33% ± 4.40 | 45.57% |
+| SGD | 0.001 | 0.3 | on | 1 | 62.50% | 52.27% | 33.33% |
+| SGD | 0.01 | 0.3 | on | 1 | 58.75% | 63.64% | 54.93% |
+
 ## One-cat transfer
 
 `python main.py --one-cat` trains each cat that has at least one food, isolation, and brushing clip, then scores the other cats. Eleven of the 21 cats are missing a context and are skipped. The report is `results/one-cat/summary.json`. The HMM is frozen at 3 states and 1 mixture, and uses fewer states when a class has too few clips for that size (`BRA01`, `CAN01`, and `REG01` used 1 state; `MAG01` used 2). The run took about 2 minutes.

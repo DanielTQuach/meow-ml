@@ -1192,8 +1192,10 @@ def run_smoke() -> None:
     if dag.root not in {("F", "I"), ("F", "B"), ("I", "B")}:
         raise AssertionError(f"DAG root {dag.root} is not a pairwise node.")
     from src.cnn import smoke_cnn
+    from src.yamnet import smoke_yamnet
 
     smoke_cnn()
+    smoke_yamnet()
     print("Smoke test passed.")
 
 

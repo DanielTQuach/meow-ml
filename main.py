@@ -26,6 +26,7 @@ from src.dataset import (
     missing_data_message,
 )
 from src.cnn import run_cnn
+from src.yamnet import run_yamnet
 from src.evaluate import (
     evaluate,
     handle_cut_features,
@@ -132,6 +133,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="Run synthetic checks and exit without the corpus.",
     )
     parser.add_argument(
+        "--yamnet",
+        action="store_true",
+        help=(
+            "Embed trimmed clips with frozen YAMNet and fit a logistic head. "
+            "C is chosen on the inner 20% of each training fold. "
+            "Writes to <results-dir>/yamnet."
+        ),
+    )
+    parser.add_argument(
         "--cnn",
         action="store_true",
         help=(
@@ -198,6 +208,15 @@ def main(argv: list[str] | None = None) -> int:
         f"Found {len(recordings)} recordings "
         f"(F={counts.get('F', 0)}, I={counts.get('I', 0)}, B={counts.get('B', 0)})."
     )
+
+    if args.yamnet:
+        run_yamnet(
+            recordings,
+            cache_path=args.cache.with_name("yamnet_cache.npz"),
+            results_dir=args.results_dir / "yamnet",
+            seed=args.seed,
+        )
+        return 0
 
     if args.cnn:
         run_cnn(

@@ -188,6 +188,7 @@ python main.py --svm-grid
 python main.py --hmm-grid
 python main.py --modulation
 python main.py --cnn
+python main.py --yamnet
 python main.py --paper-settings
 python main.py --group-by-cat
 python main.py --one-cat
@@ -206,6 +207,8 @@ python main.py --one-cat
 `--modulation` scores MFCC, modulation, and both streams on the same 10 folds. Each stream gets the RBF `C`/`gamma` grid. The HMMs stay at 6 states and 8 mixtures. The report is `results/modulation/summary.json`.
 
 `--cnn` builds a log-mel spectrogram for each trimmed clip and trains a small convolutional network. Screens choose the block count, kernel, mel-band count, and optimizer one at a time, then cross learning rate, dropout, and masking on that network. Winners are chosen on the inner 20% of each training fold. The report is `results/cnn/summary.json`.
+
+`--yamnet` resamples each trimmed clip from 8 kHz to 16 kHz and embeds it with frozen YAMNet. The 4–8 kHz half of YAMNet's mel is empty because the files have no energy there, and those bins stay in the published graph. Frame embeddings are averaged to one 1024-d vector. A logistic head chooses `C` on the inner 20% of each training fold. The same stratified 10-fold split is the paper's cross-validation, shared with the other models so a score difference is a difference in the model. The report is `results/yamnet/summary.json`.
 
 `--paper-settings` is the extra experiment. It fits the class-specific HMM and the RBF-SVM on the state, mixture, `C`, and `gamma` grids and writes `results/paper-settings/`. The main command leaves those two models at library defaults.
 

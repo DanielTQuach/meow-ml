@@ -8,3 +8,7 @@ hmmlearn>=0.3.2
 soundfile>=0.12
 tqdm>=4.66
 torch>=2.2
+tensorflow>=2.16
+tensorflow-hub>=0.16
+# tensorflow-hub still imports pkg_resources, which setuptools 82 removed.
+setuptools>=70,<81

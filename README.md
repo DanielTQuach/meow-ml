@@ -118,6 +118,20 @@ A later screen of nine settings is in `results/search/summary.json`: MFCC only, 
 
 ![HMM accuracy against states, one line per mixture count](results/hmm-state-mix/accuracy_by_states.png)
 
+### Modulation stream
+
+`python main.py --modulation` scores MFCC, modulation, and both streams on the same 440 clips and stratified 10-fold split. Each stream gets its own RBF `C` and `gamma` search. The HMMs stay at 6 states and 8 mixtures, 25 EM iterations, ergodic transitions, and raw log-likelihood. The record is `results/modulation/summary.json`. On the combined stream the class-specific HMM again lands at 78.86% and the DAG-HMM at 77.73%, matching the state/mixture peak above. Fits with 8 mixtures on the combined stream warned about empty components.
+
+| Stream | RBF-SVM | SVM macro-F1 | Class-specific HMM | HMM macro-F1 | DAG-HMM | DAG macro-F1 |
+| --- | --- | --- | --- | --- | --- | --- |
+| MFCC | 78.64% ± 4.04 | 75.06% | 78.41% ± 5.59 | 74.74% | 77.95% ± 6.61 | 74.29% |
+| Modulation | 80.00% ± 6.23 | 77.06% | 76.14% ± 5.99 | 71.61% | 75.45% ± 5.95 | 71.15% |
+| Both | 80.23% ± 5.36 | 76.89% | 78.86% ± 6.16 | 74.67% | 77.73% ± 6.14 | 73.13% |
+
+The SVM peaks are `C=100`, `gamma=0.1` for MFCC and `C=10`, `gamma=0.1` for modulation and for both. Fold by fold, modulation beats MFCC by 1.36 points on the SVM and loses by 2.27 points on the class-specific HMM. Adding modulation on top of MFCC gains 1.59 points for the SVM and 0.45 for the class-specific HMM. The DAG-HMM drops 0.23 points when modulation is added and 2.50 points when MFCC is removed. Those SVM gaps sit inside a fold standard deviation of about 5 points.
+
+![Accuracy by feature stream](results/modulation/accuracy_by_stream.png)
+
 ## One-cat transfer
 
 `python main.py --one-cat` trains each cat that has at least one food, isolation, and brushing clip, then scores the other cats. Eleven of the 21 cats are missing a context and are skipped. The report is `results/one-cat/summary.json`. The HMM is frozen at 3 states and 1 mixture, and uses fewer states when a class has too few clips for that size (`BRA01`, `CAN01`, and `REG01` used 1 state; `MAG01` used 2). The run took about 2 minutes.
@@ -171,6 +185,7 @@ python main.py --quick
 python main.py --baselines-only
 python main.py --svm-grid
 python main.py --hmm-grid
+python main.py --modulation
 python main.py --paper-settings
 python main.py --group-by-cat
 python main.py --one-cat
@@ -185,6 +200,8 @@ python main.py --one-cat
 `--svm-grid` scores the RBF-SVM on the joint `C` and `gamma` grid and writes `results/svm-c-gamma/`.
 
 `--hmm-grid` scores the DAG-HMM and the class-specific HMM on the state and mixture grid and writes `results/hmm-state-mix/`.
+
+`--modulation` scores MFCC, modulation, and both streams on the same 10 folds. Each stream gets the RBF `C`/`gamma` grid. The HMMs stay at 6 states and 8 mixtures. The report is `results/modulation/summary.json`.
 
 `--paper-settings` is the extra experiment. It fits the class-specific HMM and the RBF-SVM on the state, mixture, `C`, and `gamma` grids and writes `results/paper-settings/`. The main command leaves those two models at library defaults.
 

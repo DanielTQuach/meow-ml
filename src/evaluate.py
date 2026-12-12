@@ -648,6 +648,222 @@ def run_svm_c_gamma(
     return metrics
 
 
+FEATURE_VIEWS: tuple[str, ...] = ("mfcc", "tm", "both")
+FEATURE_VIEW_TITLES = {
+    "mfcc": "MFCC",
+    "tm": "Modulation",
+    "both": "MFCC + modulation",
+}
+
+
+def _class_hmm_at(
+    sequences: list[NDArray[np.floating]],
+    recordings: list[Recording],
+    n_states: int,
+    n_mix: int,
+    n_jobs: int,
+    seed: int,
+) -> dict[str, object]:
+    """Score one class-specific HMM and one DAG-HMM on the outer 10-fold split."""
+
+    labels = np.asarray([recording.label for recording in recordings], dtype=str)
+    groups = np.asarray([recording.cat_id for recording in recordings], dtype=str)
+    splits = make_splits(labels, groups, group_by_cat=False, seed=seed)
+    config = ModelConfig(
+        state_grid=(n_states,),
+        mix_grid=(n_mix,),
+        n_iter=25,
+        tol=1e-3,
+        min_covar=1e-3,
+        kmeans_max_iter=50,
+        n_jobs=n_jobs,
+        seed=seed,
+        topology="ergodic",
+        length_normalize=False,
+        settings="paper",
+    )
+    dag_scores: list[float] = []
+    hmm_scores: list[float] = []
+    dag_predicted: list[str] = []
+    hmm_predicted: list[str] = []
+    truth: list[str] = []
+    for fold_index, (train_idx, test_idx) in enumerate(splits):
+        train_sequences = [sequences[int(index)] for index in train_idx]
+        test_sequences = [sequences[int(index)] for index in test_idx]
+        train_scaled, test_scaled = scale_sequences(train_sequences, test_sequences)
+        train_y = labels[train_idx]
+        test_y = labels[test_idx]
+        dag = DAGHMM(config).fit(train_scaled, train_y, fold_index=fold_index)
+        class_hmm = ClassSpecificHMM(config).fit(train_scaled, train_y, fold_index=fold_index)
+        dag_pred = dag.predict(test_scaled)
+        hmm_pred = class_hmm.predict(test_scaled)
+        dag_scores.append(_accuracy(dag_pred, test_y))
+        hmm_scores.append(_accuracy(hmm_pred, test_y))
+        truth.extend(str(label) for label in test_y)
+        dag_predicted.extend(str(label) for label in dag_pred)
+        hmm_predicted.extend(str(label) for label in hmm_pred)
+        print(
+            f"  fold {fold_index + 1}/{len(splits)}: "
+            f"DAG {dag_scores[-1]:.2%}  HMM {hmm_scores[-1]:.2%}",
+            flush=True,
+        )
+    dag_f1 = _f1_report(truth, dag_predicted)
+    hmm_f1 = _f1_report(truth, hmm_predicted)
+    return {
+        "states": n_states,
+        "mixtures": n_mix,
+        "n_iter": 25,
+        "dag_hmm": {
+            "accuracy": _summarize(dag_scores),
+            "macro_f1": float(dag_f1["macro_f1"]),
+            "per_class_f1": {
+                label: float(dag_f1["per_class"][label]["f1"]) for label in LABELS
+            },
+        },
+        "class_specific_hmm": {
+            "accuracy": _summarize(hmm_scores),
+            "macro_f1": float(hmm_f1["macro_f1"]),
+            "per_class_f1": {
+                label: float(hmm_f1["per_class"][label]["f1"]) for label in LABELS
+            },
+        },
+    }
+
+
+def _modulation_figure(results_dir: Path, rows: list[dict[str, object]]) -> None:
+    """Bar chart of the best SVM and the fixed HMM for each feature stream."""
+
+    import matplotlib.pyplot as plt
+
+    titles = [FEATURE_VIEW_TITLES[str(row["feature_view"])] for row in rows]
+    series = (
+        ("svm_accuracy", "RBF-SVM"),
+        ("hmm_accuracy", "Class-specific HMM"),
+        ("dag_accuracy", "DAG-HMM"),
+    )
+    x = np.arange(len(titles))
+    width = 0.24
+    fig, ax = plt.subplots(figsize=(8.2, 4.4))
+    for offset, (key, label) in enumerate(series):
+        means = [100.0 * float(row[key]) for row in rows]
+        ax.bar(x + (offset - 1) * width, means, width, label=label)
+    ax.set_xticks(x, titles)
+    ax.set_ylabel("Accuracy (%)")
+    ax.set_ylim(0, 100)
+    ax.grid(True, axis="y", alpha=0.3)
+    ax.legend(frameon=False)
+    ax.set_title("Feature streams on the same 10 folds")
+    fig.tight_layout()
+    fig.savefig(results_dir / "accuracy_by_stream.png", dpi=160)
+    plt.close(fig)
+
+
+def run_modulation_ablation(
+    sequences: list[NDArray[np.floating]],
+    recordings: list[Recording],
+    results_dir: Path,
+    n_jobs: int,
+    seed: int,
+) -> dict[str, object]:
+    """Compare MFCC, modulation, and both on a retuned SVM and a fixed HMM.
+
+    The earlier screen held every model at 5 states, 2 mixtures, and 10 EM
+    iterations. Here each stream gets the full RBF ``C`` and ``gamma`` grid,
+    because that grid is what produced the 80.23% SVM. The HMMs stay at 6
+    states and 8 mixtures, the peak of the state/mixture search on both streams.
+    """
+
+    results_dir = Path(results_dir)
+    results_dir.mkdir(parents=True, exist_ok=True)
+    rows: list[dict[str, object]] = []
+    for view in FEATURE_VIEWS:
+        print(f"\n=== {FEATURE_VIEW_TITLES[view]} ===", flush=True)
+        sliced = slice_feature_view(sequences, view)
+        svm_metrics = run_svm_c_gamma(
+            sliced,
+            recordings,
+            results_dir / view / "svm",
+            seed,
+        )
+        print(
+            f"HMM at 6 states, 8 mixtures on {FEATURE_VIEW_TITLES[view]}",
+            flush=True,
+        )
+        hmm_metrics = _class_hmm_at(sliced, recordings, 6, 8, n_jobs, seed)
+        best = svm_metrics["best"]
+        assert isinstance(best, dict)
+        dag = hmm_metrics["dag_hmm"]
+        class_hmm = hmm_metrics["class_specific_hmm"]
+        assert isinstance(dag, dict) and isinstance(class_hmm, dict)
+        dag_accuracy = dag["accuracy"]
+        hmm_accuracy = class_hmm["accuracy"]
+        assert isinstance(dag_accuracy, dict) and isinstance(hmm_accuracy, dict)
+        rows.append(
+            {
+                "feature_view": view,
+                "dimensions": int(sliced[0].shape[1]),
+                "svm_C": best["C"],
+                "svm_gamma": best["gamma"],
+                "svm_accuracy": float(best["accuracy_mean"]),
+                "svm_std": float(best["accuracy_std"]),
+                "svm_macro_f1": float(best["macro_f1"]),
+                "svm_folds": svm_metrics["ranked"][0]["accuracy"]["folds"],
+                "hmm_accuracy": float(hmm_accuracy["mean"]),
+                "hmm_std": float(hmm_accuracy["std"]),
+                "hmm_macro_f1": float(class_hmm["macro_f1"]),
+                "hmm_folds": hmm_accuracy["folds"],
+                "dag_accuracy": float(dag_accuracy["mean"]),
+                "dag_std": float(dag_accuracy["std"]),
+                "dag_macro_f1": float(dag["macro_f1"]),
+                "dag_folds": dag_accuracy["folds"],
+            }
+        )
+        (results_dir / view).mkdir(parents=True, exist_ok=True)
+        (results_dir / view / "hmm.json").write_text(
+            json.dumps(hmm_metrics, indent=2),
+            encoding="utf-8",
+        )
+
+    def _paired(left: str, right: str, fold_key: str) -> float:
+        left_row = next(row for row in rows if row["feature_view"] == left)
+        right_row = next(row for row in rows if row["feature_view"] == right)
+        left_folds = np.asarray(left_row[fold_key], dtype=np.float64)
+        right_folds = np.asarray(right_row[fold_key], dtype=np.float64)
+        return float(np.mean(left_folds - right_folds))
+
+    summary: dict[str, object] = {
+        "seed": seed,
+        "split": "StratifiedKFold(n_splits=10, shuffle=True)",
+        "svm": "RBF grid over C and gamma, utterance mean and standard deviation",
+        "hmm": "6 states, 8 mixtures, 25 EM iterations, ergodic, raw log-likelihood",
+        "views": rows,
+        "svm_both_minus_mfcc": _paired("both", "mfcc", "svm_folds"),
+        "svm_tm_minus_mfcc": _paired("tm", "mfcc", "svm_folds"),
+        "hmm_both_minus_mfcc": _paired("both", "mfcc", "hmm_folds"),
+        "hmm_tm_minus_mfcc": _paired("tm", "mfcc", "hmm_folds"),
+        "dag_both_minus_mfcc": _paired("both", "mfcc", "dag_folds"),
+        "dag_tm_minus_mfcc": _paired("tm", "mfcc", "dag_folds"),
+    }
+    summary_path = results_dir / "summary.json"
+    summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    _modulation_figure(results_dir, rows)
+    print(f"\nWrote {summary_path}")
+    for row in rows:
+        print(
+            f"{FEATURE_VIEW_TITLES[str(row['feature_view'])]:<20} "
+            f"SVM {100.0 * float(row['svm_accuracy']):6.2f}% ± {100.0 * float(row['svm_std']):4.2f}  "
+            f"HMM {100.0 * float(row['hmm_accuracy']):6.2f}% ± {100.0 * float(row['hmm_std']):4.2f}  "
+            f"DAG {100.0 * float(row['dag_accuracy']):6.2f}% ± {100.0 * float(row['dag_std']):4.2f}"
+        )
+    print(
+        "SVM both − MFCC "
+        f"{100.0 * float(summary['svm_both_minus_mfcc']):+.2f} points, "
+        "modulation − MFCC "
+        f"{100.0 * float(summary['svm_tm_minus_mfcc']):+.2f} points"
+    )
+    return summary
+
+
 HMM_STATE_GRID: tuple[int, ...] = (3, 4, 5, 6)
 HMM_MIX_GRID: tuple[int, ...] = (1, 2, 4, 8)
 

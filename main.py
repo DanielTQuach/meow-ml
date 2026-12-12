@@ -30,6 +30,7 @@ from src.evaluate import (
     handle_cut_features,
     prepare_features,
     run_default_baselines,
+    run_modulation_ablation,
     run_one_cat,
     run_search,
     run_hmm_state_mix,
@@ -130,6 +131,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="Run synthetic checks and exit without the corpus.",
     )
     parser.add_argument(
+        "--modulation",
+        action="store_true",
+        help=(
+            "Compare MFCC, modulation, and both streams. Retunes the RBF-SVM "
+            "on each stream and scores the HMMs at 6 states and 8 mixtures. "
+            "Writes to <results-dir>/modulation."
+        ),
+    )
+    parser.add_argument(
         "--search",
         action="store_true",
         help=(
@@ -219,6 +229,16 @@ def main(argv: list[str] | None = None) -> int:
             sequences,
             recordings,
             results_dir=args.results_dir / "default-baselines",
+            n_jobs=args.n_jobs,
+            seed=args.seed,
+        )
+        return 0
+
+    if args.modulation:
+        run_modulation_ablation(
+            sequences,
+            recordings,
+            results_dir=args.results_dir / "modulation",
             n_jobs=args.n_jobs,
             seed=args.seed,
         )

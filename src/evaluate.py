@@ -746,10 +746,19 @@ def _modulation_figure(results_dir: Path, rows: list[dict[str, object]]) -> None
     fig, ax = plt.subplots(figsize=(8.2, 4.4))
     for offset, (key, label) in enumerate(series):
         means = [100.0 * float(row[key]) for row in rows]
-        ax.bar(x + (offset - 1) * width, means, width, label=label)
+        bars = ax.bar(x + (offset - 1) * width, means, width, label=label)
+        for bar, value in zip(bars, means):
+            ax.text(
+                bar.get_x() + bar.get_width() / 2.0,
+                value + 1.2,
+                f"{value:.1f}",
+                ha="center",
+                va="bottom",
+                fontsize=7,
+            )
     ax.set_xticks(x, titles)
     ax.set_ylabel("Accuracy (%)")
-    ax.set_ylim(0, 100)
+    ax.set_ylim(0, 108)
     ax.grid(True, axis="y", alpha=0.3)
     ax.legend(frameon=False)
     ax.set_title("Feature streams on the same 10 folds")

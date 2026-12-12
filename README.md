@@ -27,6 +27,8 @@ Published DAG-HMM recalls: waiting for food (`F`) 100%, isolation (`I`) 92.59%, 
 
 At these defaults the DAG-HMM and the class-specific HMM agreed on every fold, so those two rows are one predictor. Both land under the majority class on accuracy and above it on macro-F1, because a one-label guess scores zero on food and brushing. Per-class F1 for both is food 39.9%, isolation 61.9%, and brushing 27.6%. For the SVM it is food 39.7%, isolation 80.7%, and brushing 60.1%. Fold accuracy ran from 38.6% to 63.6% for the two HMMs and from 61.4% to 75.0% for the SVM.
 
+![Library-default accuracy](results/default-baselines/accuracy.png)
+
 ### Paper-settings experiment
 
 The table below is the earlier grid search in `results/metrics.json`. It uses the same clips, split, features, and fold-wise z-scoring, with ergodic diagonal GMM-HMMs scored by raw log-likelihood. The DAG-HMM, the class-specific HMM, and the RBF-SVM were each searched over 3–7 states, 1–4 mixtures, and 25 EM iterations; the SVM also searched `C` and `gamma`. Repeat that comparison with `python main.py --paper-settings`, which writes `results/paper-settings/`.
@@ -37,6 +39,8 @@ The table below is the earlier grid search in `results/metrics.json`. It uses th
 | Class-specific GMM-HMM | 74.55% ± 4.89 | 80.95% |
 | RBF-SVM | 75.91% ± 5.38 | 78.51% |
 
+![Paper-settings accuracy against the published numbers](results/accuracy_vs_paper.png)
+
 DAG-HMM recall on that run: `F` 59.78% (paper 100%), `I` 77.38% (92.59%), `B` 71.65% (95.24%). Fold accuracies ran from 63.6% to 77.3%. The sum of absolute gaps to the three published accuracies is 32.9 points.
 
 Macro-F1 gives food, isolation, and brushing equal weight, so the large isolation class cannot carry the score. From the saved DAG-HMM confusion counts it is 68.74%, against a weighted F1 of 72.64% and an accuracy of 72.05%. Per-class F1 is food 56.4%, isolation 82.4%, and brushing 67.4%. Always predicting isolation scores 50.2% accuracy and only 22.3% macro-F1. The class-specific HMM and RBF-SVM predictions were not saved with that run, so their F1 is not in `results/metrics.json`. Later runs write macro-F1 for all three models.
@@ -44,6 +48,8 @@ Macro-F1 gives food, isolation, and brushing equal weight, so the large isolatio
 The RBF-SVM is 2.6 points under the paper, and the flat class-specific HMM is 6.4 points under. The DAG-HMM is the miss, at 72.05% against 95.94%, and it finished behind the flat HMM. Pairwise inner-validation accuracy was about 70–89%, so the first cut of the DAG is often wrong and cannot be revised.
 
 A later screen of nine settings is in `results/search/summary.json`: MFCC only, modulation only, both feature sets, left-to-right topology, no scaling, per-utterance centering, length-normalized likelihood, and a fixed 0.5 s handle cut in place of the Sohn trim. Each screen held the HMM at 5 states, 2 mixtures, and 10 EM iterations. The closest screen was MFCC after the handle cut. Its full grid, in `results/search/best-full/`, scored DAG-HMM 70.68% ± 11.11, class-specific HMM 70.00% ± 11.12, and RBF-SVM 73.86% ± 5.79, a gap of 40.9 points. Food recall stayed at 59.78%. Left-to-right and modulation-only were the weakest screens. Length normalization did not change the screen decisions. The original full grid above is still the closest run.
+
+![Nine-setting screen](results/search/accuracy_by_screen.png)
 
 ### RBF-SVM C and gamma
 
@@ -163,6 +169,14 @@ Inner-split accuracy is what ranks the rows below. Test accuracy and macro-F1 ar
 | Adam | 74.12% ± 3.01 | 63.86% ± 8.33 | 56.27% |
 | SGD | 68.75% ± 6.35 | 61.82% ± 12.39 | 55.99% |
 
+![CNN accuracy by block count](results/cnn/accuracy_by_blocks.png)
+
+![CNN accuracy by kernel size](results/cnn/accuracy_by_kernel.png)
+
+![CNN accuracy by mel bands](results/cnn/accuracy_by_bands.png)
+
+![CNN accuracy by optimizer](results/cnn/accuracy_by_optimizer.png)
+
 Four blocks won the inner split and then scored 53.41% on the test clips, under the 3-block row. Kernel 5, 23 bands, and Adam won both the inner split and the test clips. Each fold scores only the eight training cells of the optimizer it already chose, so the SGD rows are one fold and the Adam rows are the other nine. Adam's higher learning rate is 0.001 and its lower is 0.0003. SGD's are 0.01 and 0.001. Masking lowered the inner accuracy for both optimizers. The 67.27% above is the per-fold winner, not the highest single cell in this table.
 
 | Optimizer | Learning rate | Dropout | Mask | Folds | Inner accuracy | Test accuracy | Macro-F1 |
@@ -200,6 +214,8 @@ Inner-split accuracy is what ranks the rows. Each `C` was scored on all ten fold
 | 10 | 60.75% ± 3.83 | 60.45% ± 6.17 | 54.54% |
 | 100 | 60.13% ± 2.53 | 60.68% ± 7.27 | 55.31% |
 
+![YAMNet accuracy by logistic C](results/yamnet/accuracy_by_c.png)
+
 ## One-cat transfer
 
 `python main.py --one-cat` trains each cat that has at least one food, isolation, and brushing clip, then scores the other cats. Eleven of the 21 cats are missing a context and are skipped. The report is `results/one-cat/summary.json`. The HMM is frozen at 3 states and 1 mixture, and uses fewer states when a class has too few clips for that size (`BRA01`, `CAN01`, and `REG01` used 1 state; `MAG01` used 2). The run took about 2 minutes.
@@ -212,6 +228,8 @@ Accuracy is the unweighted mean across training cats. The majority column is the
 | Maine Coon to European | 43.9% ± 14.2 | 43.8% ± 14.4 | 36.0% ± 12.8 | 43.7% ± 15.1 |
 | European to other Europeans | 35.1% ± 15.2 | 35.1% ± 15.2 | 32.0% ± 9.7 | 41.9% ± 15.6 |
 | European to Maine Coon | 37.3% ± 12.1 | 37.3% ± 12.1 | 40.7% ± 9.9 | 41.1% ± 12.5 |
+
+![One-cat accuracy by breed direction](results/one-cat/accuracy_by_direction.png)
 
 Macro-F1 on the same splits, again an unweighted mean across training cats:
 

@@ -18,6 +18,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from src.diagnostics import run_diagnostics
 from src.dataset import (
     SEED,
     VadConfig,
@@ -169,6 +170,14 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--diagnostics",
+        action="store_true",
+        help=(
+            "Refit the reported models on the shared 10 folds, save out-of-fold "
+            "mistakes, and time prediction. Writes to <results-dir>/diagnostics."
+        ),
+    )
+    parser.add_argument(
         "--search",
         action="store_true",
         help=(
@@ -232,6 +241,16 @@ def main(argv: list[str] | None = None) -> int:
             recordings,
             cache_path=args.cache.with_name("spectrogram_cache.npz"),
             results_dir=args.results_dir / "cnn",
+            seed=args.seed,
+        )
+        return 0
+
+    if args.diagnostics:
+        run_diagnostics(
+            recordings,
+            cache_path=args.cache,
+            results_dir=args.results_dir / "diagnostics",
+            n_jobs=args.n_jobs,
             seed=args.seed,
         )
         return 0

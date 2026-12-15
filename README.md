@@ -298,6 +298,7 @@ python main.py --paper-settings
 python main.py --group-by-cat
 python main.py --one-cat
 python main.py --cross-breed
+python main.py --diagnostics
 ```
 
 `--smoke` checks the filename parser, silence trimming, the 116-dimensional feature layout, DAG routing, and a tiny model fit. It does not need the corpus.
@@ -323,6 +324,8 @@ python main.py --cross-breed
 `--one-cat` trains one cat at a time and tests the other cats of each breed. Details are in the one-cat transfer section.
 
 `--cross-breed` trains on all cats of one breed and tests on the other, with within-breed `GroupKFold` controls. Details are in the cross-breed transfer section.
+
+`--diagnostics` refits the five reported models at the settings already chosen: the HMMs at 6 states and 8 mixtures, the RBF-SVM at `C=10` and `gamma=0.1`, and the CNN and YAMNet cells saved in their `selected_folds`. It uses the same 10 folds. Out-of-fold mistakes, including up to five example files per confusion, are written to `results/diagnostics/errors.json`. Prediction time, the shared feature front end, and one frozen YAMNet pass are written to `results/diagnostics/inference.json`.
 
 Reports are written to `results/metrics.json` and `results/confusion_matrix_dag.csv`.
 

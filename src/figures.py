@@ -31,6 +31,13 @@ DIRECTION_TITLES = {
     "EU_to_MC": "European to\nMaine Coon",
 }
 
+CROSS_BREED_TITLES = {
+    "MC_to_MC": "Maine Coon to\nheld-out Maine Coons",
+    "MC_to_EU": "Maine Coon\nto European",
+    "EU_to_EU": "European to\nheld-out Europeans",
+    "EU_to_MC": "European to\nMaine Coon",
+}
+
 
 def _load(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
@@ -40,18 +47,20 @@ def _percent(value: object) -> float:
     return 100.0 * float(value)
 
 
-def _grouped_bars(
-    path: Path,
+def _draw_grouped_bars(
+    ax: plt.Axes,
     labels: list[str],
     series: list[tuple[str, list[float]]],
     title: str,
-    figsize: tuple[float, float] = (8.2, 4.4),
     rotate: float = 0.0,
     label_size: int = 8,
-) -> None:
+    ylabel: str | None = "Accuracy (%)",
+    show_legend: bool = True,
+) -> float:
+    """Draw grouped bars on an existing axes and return the peak bar height."""
+
     x = np.arange(len(labels))
     width = 0.8 / max(len(series), 1)
-    fig, ax = plt.subplots(figsize=figsize)
     offsets = (np.arange(len(series)) - (len(series) - 1) / 2.0) * width
     peak = 0.0
     for offset, (name, values) in zip(offsets, series):
@@ -67,13 +76,60 @@ def _grouped_bars(
                 fontsize=label_size,
             )
     ax.set_xticks(x, labels, rotation=rotate, ha="right" if rotate else "center")
-    ax.set_ylabel("Accuracy (%)")
+    if ylabel:
+        ax.set_ylabel(ylabel)
     ax.set_ylim(0, max(100.0, peak + 8.0))
     ax.grid(True, axis="y", alpha=0.3)
-    if len(series) > 1:
+    if show_legend and len(series) > 1:
         ax.legend(frameon=False)
     ax.set_title(title)
+    return peak
+
+
+def _grouped_bars(
+    path: Path,
+    labels: list[str],
+    series: list[tuple[str, list[float]]],
+    title: str,
+    figsize: tuple[float, float] = (8.2, 4.4),
+    rotate: float = 0.0,
+    label_size: int = 8,
+) -> None:
+    fig, ax = plt.subplots(figsize=figsize)
+    _draw_grouped_bars(ax, labels, series, title, rotate=rotate, label_size=label_size)
     fig.tight_layout()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=160)
+    plt.close(fig)
+
+
+def _cnn_screens_figure(path: Path, screens: dict[str, list[dict]]) -> None:
+    """One 2x2 panel for the CNN block, kernel, band, and optimizer screens."""
+
+    panels = (
+        ("blocks", "Block count"),
+        ("kernel", "Kernel size"),
+        ("bands", "Mel bands"),
+        ("optimizer", "Optimizer"),
+    )
+    fig, axes = plt.subplots(2, 2, figsize=(11.0, 7.2), sharey=True)
+    for ax, (key, title) in zip(axes.ravel(), panels):
+        labels, inner, test = _screen_pair(screens[key], key)
+        if key == "optimizer":
+            labels = [label.capitalize() for label in labels]
+        _draw_grouped_bars(
+            ax,
+            labels,
+            [("Inner split", inner), ("Test", test)],
+            title,
+            label_size=7,
+            ylabel="Accuracy (%)" if ax in axes[:, 0] else None,
+            show_legend=False,
+        )
+    handles, legend_labels = axes[0, 0].get_legend_handles_labels()
+    fig.legend(handles, legend_labels, loc="upper center", ncol=2, frameon=False)
+    fig.suptitle("CNN one-factor screens", y=0.98)
+    fig.tight_layout(rect=(0, 0, 1, 0.94))
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, dpi=160)
     plt.close(fig)
@@ -187,24 +243,38 @@ def render_saved_figures(results_dir: Path | None = None) -> list[Path]:
     )
     written.append(path)
 
+    cross = _load(root / "cross-breed" / "summary.json")["directions"]
+    path = root / "cross-breed" / "accuracy_by_direction.png"
+    _grouped_bars(
+        path,
+        [CROSS_BREED_TITLES[name] for name in order],
+        [
+            ("DAG-HMM", [_percent(cross[name]["dag_hmm"]["mean"]) for name in order]),
+            (
+                "Class HMM",
+                [_percent(cross[name]["class_specific_hmm"]["mean"]) for name in order],
+            ),
+            ("RBF-SVM", [_percent(cross[name]["rbf_svm"]["mean"]) for name in order]),
+            ("Majority", [_percent(cross[name]["majority"]["mean"]) for name in order]),
+        ],
+        "Cross-breed accuracy by direction",
+        figsize=(11.0, 4.8),
+    )
+    written.append(path)
+
     cnn = _load(root / "cnn" / "summary.json")["screens"]
-    for key, title, filename in (
-        ("blocks", "CNN block count", "accuracy_by_blocks.png"),
-        ("kernel", "CNN kernel size", "accuracy_by_kernel.png"),
-        ("bands", "CNN mel bands", "accuracy_by_bands.png"),
-        ("optimizer", "CNN optimizer", "accuracy_by_optimizer.png"),
+    path = root / "cnn" / "accuracy_by_screen.png"
+    _cnn_screens_figure(path, cnn)
+    written.append(path)
+    for stale in (
+        "accuracy_by_blocks.png",
+        "accuracy_by_kernel.png",
+        "accuracy_by_bands.png",
+        "accuracy_by_optimizer.png",
     ):
-        labels, inner, test = _screen_pair(cnn[key], key)
-        if key == "optimizer":
-            labels = [label.capitalize() for label in labels]
-        path = root / "cnn" / filename
-        _grouped_bars(
-            path,
-            labels,
-            [("Inner split", inner), ("Test", test)],
-            title,
-        )
-        written.append(path)
+        old = root / "cnn" / stale
+        if old.exists():
+            old.unlink()
 
     from src.evaluate import _modulation_figure
 

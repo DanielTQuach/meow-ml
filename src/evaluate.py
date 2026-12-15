@@ -6,8 +6,10 @@ baselines are a class-specific HMM and an RBF-SVM at library defaults.
 ``--paper-settings`` replaces the defaults with the state, mixture, and SVM
 grids. ``--group-by-cat`` replaces the outer split with ``GroupKFold`` on the
 cat id. ``--one-cat`` trains each three-context cat alone and scores the
-other cats of the same breed and of the other breed. The scaler for a fold
-is fit on that fold's training frames only.
+other cats of the same breed and of the other breed. ``--cross-breed``
+trains on all cats of one breed and tests on the other, with within-breed
+``GroupKFold`` controls. The scaler for a fold is fit on that fold's
+training frames only.
 """
 
 from __future__ import annotations
@@ -1641,7 +1643,8 @@ def _print_directions(directions: dict[str, object]) -> None:
     print("\nMean accuracy by transfer direction:")
     for name, block in directions.items():
         assert isinstance(block, dict)
-        parts = [f"{name} (n={block['n_trainers']})"]
+        count_key = "n_trainers" if "n_trainers" in block else "n_folds"
+        parts = [f"{name} (n={block[count_key]})"]
         for key, title, scale in (
             ("dag_hmm", "DAG", 100.0),
             ("dag_hmm_macro_f1", "DAG F1", 1.0),
@@ -1658,3 +1661,236 @@ def _print_directions(directions: dict[str, object]) -> None:
             text = "n/a" if mean is None else f"{scale * float(mean):.1f}%"
             parts.append(f"{title} {text}")
         print("  " + "  ".join(parts), flush=True)
+
+
+def _fit_score_split(
+    sequences: list[NDArray[np.floating]],
+    labels: NDArray[np.str_],
+    train_idx: NDArray[np.int_],
+    test_idx: NDArray[np.int_],
+    config: ModelConfig,
+    fold_index: int = 0,
+) -> dict[str, object]:
+    """Fit the three default models on one split and score the test clips."""
+
+    train_sequences = [sequences[int(index)] for index in train_idx]
+    test_sequences = [sequences[int(index)] for index in test_idx]
+    train_labels = labels[train_idx]
+    test_labels = labels[test_idx]
+    train_scaled, test_scaled = scale_sequences(train_sequences, test_sequences)
+    counts = _class_counts(train_labels)
+    majority = _majority_label(counts)
+    dag = DAGHMM(config).fit(train_scaled, train_labels, fold_index=fold_index)
+    class_hmm = ClassSpecificHMM(config).fit(
+        train_scaled, train_labels, fold_index=fold_index
+    )
+    svm = UtteranceRbfSVM(config).fit(
+        train_scaled, train_labels, fold_index=fold_index
+    )
+    majority_scores = _score_predictions(
+        np.full(len(test_labels), majority), test_labels
+    )
+    return {
+        "n_train": int(len(train_idx)),
+        "n_test": int(len(test_idx)),
+        "train_class_counts": counts,
+        "test_class_counts": _class_counts(test_labels),
+        "majority_label": majority,
+        "majority_accuracy": float(majority_scores["accuracy"]),
+        "majority_macro_f1": float(majority_scores["macro_f1"]),
+        "dag_hmm": _score_predictions(dag.predict(test_scaled), test_labels),
+        "class_specific_hmm": _score_predictions(
+            class_hmm.predict(test_scaled), test_labels
+        ),
+        "rbf_svm": _score_predictions(svm.predict(test_scaled), test_labels),
+        "root_pair": list(dag.root) if dag.root is not None else None,
+    }
+
+
+def _aggregate_split_scores(rows: list[dict[str, object]]) -> dict[str, object]:
+    """Mean ± std across folds or a single leave-one-breed split."""
+
+    majority_accuracy = [float(row["majority_accuracy"]) for row in rows]
+    majority_f1 = [float(row["majority_macro_f1"]) for row in rows]
+    summary: dict[str, object] = {
+        "n_folds": len(rows),
+        "n_train": [int(row["n_train"]) for row in rows],
+        "n_test": [int(row["n_test"]) for row in rows],
+        "majority_label": [str(row["majority_label"]) for row in rows],
+        "train_class_counts": [row["train_class_counts"] for row in rows],
+        "test_class_counts": [row["test_class_counts"] for row in rows],
+        "majority": _mean_std(majority_accuracy),
+        "majority_macro_f1": _mean_std(majority_f1),
+    }
+    for model_name in ("dag_hmm", "class_specific_hmm", "rbf_svm"):
+        accuracies: list[float] = []
+        macro_f1_values: list[float] = []
+        recall_values: dict[str, list[float]] = {label: [] for label in LABELS}
+        f1_values: dict[str, list[float]] = {label: [] for label in LABELS}
+        for row in rows:
+            block = row[model_name]
+            assert isinstance(block, dict)
+            accuracies.append(float(block["accuracy"]))
+            macro_f1_values.append(float(block["macro_f1"]))
+            recall = block["recall"]
+            assert isinstance(recall, dict)
+            f1 = block["f1"]
+            assert isinstance(f1, dict)
+            for label in LABELS:
+                if recall[label] is not None:
+                    recall_values[label].append(float(recall[label]))
+                f1_values[label].append(float(f1[label]))
+        summary[model_name] = _mean_std(accuracies)
+        summary[f"{model_name}_macro_f1"] = _mean_std(macro_f1_values)
+        summary[f"{model_name}_recall"] = {
+            label: _mean_std(recall_values[label]) for label in LABELS
+        }
+        summary[f"{model_name}_f1"] = {
+            label: _mean_std(f1_values[label]) for label in LABELS
+        }
+    return summary
+
+
+def _run_within_breed(
+    sequences: list[NDArray[np.floating]],
+    labels: NDArray[np.str_],
+    cat_ids: NDArray[np.str_],
+    breed_idx: NDArray[np.int_],
+    config: ModelConfig,
+    breed_name: str,
+) -> tuple[dict[str, object], list[dict[str, object]]]:
+    """GroupKFold on cat id inside one breed."""
+
+    local_labels = labels[breed_idx]
+    local_groups = cat_ids[breed_idx]
+    splits = make_splits(
+        local_labels, local_groups, group_by_cat=True, seed=config.seed
+    )
+    fold_rows: list[dict[str, object]] = []
+    for fold_index, (local_train, local_test) in enumerate(
+        tqdm(splits, desc=f"within-{breed_name}")
+    ):
+        train_idx = breed_idx[local_train]
+        test_idx = breed_idx[local_test]
+        row = _fit_score_split(
+            sequences, labels, train_idx, test_idx, config, fold_index=fold_index
+        )
+        row["fold"] = fold_index
+        fold_rows.append(row)
+        print(
+            f"  fold {fold_index + 1}/{len(splits)}: "
+            f"DAG {100.0 * float(row['dag_hmm']['accuracy']):.1f}%  "
+            f"HMM {100.0 * float(row['class_specific_hmm']['accuracy']):.1f}%  "
+            f"SVM {100.0 * float(row['rbf_svm']['accuracy']):.1f}%  "
+            f"majority {100.0 * float(row['majority_accuracy']):.1f}%",
+            flush=True,
+        )
+    return _aggregate_split_scores(fold_rows), fold_rows
+
+
+def run_cross_breed(
+    sequences: list[NDArray[np.floating]],
+    recordings: list[Recording],
+    results_dir: Path,
+    n_jobs: int,
+    seed: int,
+) -> dict[str, object]:
+    """Train on one breed, test on the other; control with within-breed GroupKFold."""
+
+    results_dir = Path(results_dir)
+    results_dir.mkdir(parents=True, exist_ok=True)
+    config = default_baseline_config(n_jobs=n_jobs, seed=seed)
+    prepared = slice_feature_view(sequences, "both")
+    labels = np.asarray([recording.label for recording in recordings], dtype=str)
+    cat_ids = np.asarray([recording.cat_id for recording in recordings], dtype=str)
+    breeds = np.asarray([recording.breed for recording in recordings], dtype=str)
+    mc_idx = np.flatnonzero(breeds == "MC").astype(int)
+    eu_idx = np.flatnonzero(breeds == "EU").astype(int)
+
+    print(
+        f"Cross-breed transfer: MC={len(mc_idx)} clips, EU={len(eu_idx)} clips. "
+        "Models at library defaults.",
+        flush=True,
+    )
+
+    cross_folds: dict[str, dict[str, object]] = {}
+    for name, train_idx, test_idx in (
+        ("MC_to_EU", mc_idx, eu_idx),
+        ("EU_to_MC", eu_idx, mc_idx),
+    ):
+        print(
+            f"\n{name}: train n={len(train_idx)} → test n={len(test_idx)}",
+            flush=True,
+        )
+        row = _fit_score_split(
+            prepared, labels, train_idx, test_idx, config, fold_index=0
+        )
+        print(
+            f"  DAG {100.0 * float(row['dag_hmm']['accuracy']):.1f}%  "
+            f"HMM {100.0 * float(row['class_specific_hmm']['accuracy']):.1f}%  "
+            f"SVM {100.0 * float(row['rbf_svm']['accuracy']):.1f}%  "
+            f"majority {100.0 * float(row['majority_accuracy']):.1f}%",
+            flush=True,
+        )
+        cross_folds[name] = row
+
+    print("\nWithin-breed GroupKFold controls:", flush=True)
+    mc_summary, mc_folds = _run_within_breed(
+        prepared, labels, cat_ids, mc_idx, config, breed_name="MC"
+    )
+    eu_summary, eu_folds = _run_within_breed(
+        prepared, labels, cat_ids, eu_idx, config, breed_name="EU"
+    )
+
+    directions = {
+        "MC_to_MC": mc_summary,
+        "MC_to_EU": _aggregate_split_scores([cross_folds["MC_to_EU"]]),
+        "EU_to_EU": eu_summary,
+        "EU_to_MC": _aggregate_split_scores([cross_folds["EU_to_MC"]]),
+    }
+    directions["MC_to_EU"]["train_breed"] = "MC"
+    directions["MC_to_EU"]["test_breed"] = "EU"
+    directions["EU_to_MC"]["train_breed"] = "EU"
+    directions["EU_to_MC"]["test_breed"] = "MC"
+    directions["MC_to_MC"]["train_breed"] = "MC"
+    directions["MC_to_MC"]["test_breed"] = "MC"
+    directions["EU_to_EU"]["train_breed"] = "EU"
+    directions["EU_to_EU"]["test_breed"] = "EU"
+
+    summary: dict[str, object] = {
+        "hmm": {
+            "settings": "default",
+            "states": 1,
+            "mixtures": 1,
+            "n_iter": config.n_iter,
+            "tol": config.tol,
+            "topology": config.topology,
+            "length_normalize": config.length_normalize,
+            "features": "both",
+            "scaler": "training frames only",
+        },
+        "n_recordings": len(recordings),
+        "breed_counts": {
+            "MC": {
+                "n": int(len(mc_idx)),
+                "n_cats": int(len(set(cat_ids[mc_idx].tolist()))),
+                "class_counts": _class_counts(labels[mc_idx]),
+            },
+            "EU": {
+                "n": int(len(eu_idx)),
+                "n_cats": int(len(set(cat_ids[eu_idx].tolist()))),
+                "class_counts": _class_counts(labels[eu_idx]),
+            },
+        },
+        "cross_breed": cross_folds,
+        "within_breed_folds": {
+            "MC_to_MC": mc_folds,
+            "EU_to_EU": eu_folds,
+        },
+        "directions": directions,
+    }
+    out_path = results_dir / "summary.json"
+    out_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    print(f"\nWrote {out_path}", flush=True)
+    _print_directions(directions)
+    return summary

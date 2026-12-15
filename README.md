@@ -169,13 +169,7 @@ Inner-split accuracy is what ranks the rows below. Test accuracy and macro-F1 ar
 | Adam | 74.12% ± 3.01 | 63.86% ± 8.33 | 56.27% |
 | SGD | 68.75% ± 6.35 | 61.82% ± 12.39 | 55.99% |
 
-![CNN accuracy by block count](results/cnn/accuracy_by_blocks.png)
-
-![CNN accuracy by kernel size](results/cnn/accuracy_by_kernel.png)
-
-![CNN accuracy by mel bands](results/cnn/accuracy_by_bands.png)
-
-![CNN accuracy by optimizer](results/cnn/accuracy_by_optimizer.png)
+![CNN one-factor screens](results/cnn/accuracy_by_screen.png)
 
 Four blocks won the inner split and then scored 53.41% on the test clips, under the 3-block row. Kernel 5, 23 bands, and Adam won both the inner split and the test clips. Each fold scores only the eight training cells of the optimizer it already chose, so the SGD rows are one fold and the Adam rows are the other nine. Adam's higher learning rate is 0.001 and its lower is 0.0003. SGD's are 0.01 and 0.001. Masking lowered the inner accuracy for both optimizers. The 67.27% above is the per-fold winner, not the highest single cell in this table.
 
@@ -242,6 +236,32 @@ Macro-F1 on the same splits, again an unweighted mean across training cats:
 
 A model trained on one cat does not carry the three-way distinction to other cats. Same-breed transfer is not reliably better than other-breed transfer. On accuracy, Maine Coon trainers beat the majority baseline on other Maine Coons and land on that baseline for European cats, and European trainers stay under it on both breeds. Macro-F1 stays above the majority baseline in every direction because a one-label guess scores zero on the other two contexts, and it still sits near 25–42%. At this size the DAG-HMM and the flat HMM make nearly the same decisions. Brushing recall for Maine Coon trainers falls to 5.0% on European cats, and food recall for European trainers falls to 7.3% on Maine Coons.
 
+## Cross-breed transfer
+
+`python main.py --cross-breed` trains on every clip of one breed and tests on the other, then runs within-breed `GroupKFold` on cat id as a control. Models stay at library defaults (same as `--baselines-only`). The report is `results/cross-breed/summary.json`. Maine Coon has 188 clips across 10 cats; European has 252 clips across 11 cats. The run took about 2.5 minutes.
+
+Cross-breed rows are a single train/test split. Within-breed rows are the mean ± std across the ten cat-held-out folds. The majority column is the training set's most common label, scored on the test clips.
+
+| Direction | DAG-HMM | Class HMM | RBF-SVM | Majority |
+| --- | --- | --- | --- | --- |
+| Maine Coon to held-out Maine Coons | 46.6% ± 22.9 | 46.6% ± 22.9 | 50.5% ± 27.4 | 41.0% ± 28.9 |
+| Maine Coon to European | 27.0% | 27.0% | 27.0% | 51.2% |
+| European to held-out Europeans | 41.1% ± 21.9 | 41.1% ± 21.9 | 47.6% ± 29.4 | 44.0% ± 32.6 |
+| European to Maine Coon | 55.9% | 55.9% | 59.0% | 48.9% |
+
+![Cross-breed accuracy by direction](results/cross-breed/accuracy_by_direction.png)
+
+Macro-F1 on the same splits:
+
+| Direction | DAG-HMM | Class HMM | RBF-SVM | Majority |
+| --- | --- | --- | --- | --- |
+| Maine Coon to held-out Maine Coons | 38.1 ± 21.6 | 38.1 ± 21.6 | 38.9 ± 22.2 | 17.4 ± 10.9 |
+| Maine Coon to European | 23.2 | 23.2 | 20.8 | 22.6 |
+| European to held-out Europeans | 28.1 ± 15.4 | 28.1 ± 15.4 | 30.5 ± 20.6 | 18.3 ± 10.5 |
+| European to Maine Coon | 39.6 | 39.6 | 45.3 | 21.9 |
+
+Pooling a whole breed does not yield reliable transfer to the other breed. Maine Coon → European falls well under the majority baseline (27% vs 51%). European → Maine Coon beats majority on accuracy (56–59% vs 49%) but macro-F1 stays modest (~40–45), and within-breed cat-held-out folds are already only about 41–51% with large fold variance. Compared with the mixed-breed stratified CV ceiling (~70–80% for these defaults in other runs), both within-breed and cross-breed scores show that leaving cats or breeds out hurts far more than the in-distribution split suggests. The DAG-HMM and class-specific HMM match on every direction at these defaults.
+
 ## Limitations
 
 - The public Zenodo release has 440 files. The paper trained on 448. The eight missing clips are not in this repository.
@@ -277,6 +297,7 @@ python main.py --yamnet
 python main.py --paper-settings
 python main.py --group-by-cat
 python main.py --one-cat
+python main.py --cross-breed
 ```
 
 `--smoke` checks the filename parser, silence trimming, the 116-dimensional feature layout, DAG routing, and a tiny model fit. It does not need the corpus.
@@ -300,6 +321,8 @@ python main.py --one-cat
 `--group-by-cat` swaps the stratified recording split for `GroupKFold` on the cat id. Those folds are uneven because a few cats contribute about 50 clips.
 
 `--one-cat` trains one cat at a time and tests the other cats of each breed. Details are in the one-cat transfer section.
+
+`--cross-breed` trains on all cats of one breed and tests on the other, with within-breed `GroupKFold` controls. Details are in the cross-breed transfer section.
 
 Reports are written to `results/metrics.json` and `results/confusion_matrix_dag.csv`.
 

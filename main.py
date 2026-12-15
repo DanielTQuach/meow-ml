@@ -34,6 +34,7 @@ from src.evaluate import (
     run_default_baselines,
     run_modulation_ablation,
     run_one_cat,
+    run_cross_breed,
     run_search,
     run_hmm_state_mix,
     run_smoke,
@@ -84,6 +85,14 @@ def build_parser() -> argparse.ArgumentParser:
         help=(
             "Train each cat that has all three contexts by itself, then score "
             "same-breed and other-breed cats."
+        ),
+    )
+    parser.add_argument(
+        "--cross-breed",
+        action="store_true",
+        help=(
+            "Train on all cats of one breed and test on the other, with "
+            "within-breed GroupKFold controls. Writes to <results-dir>/cross-breed."
         ),
     )
     parser.add_argument(
@@ -238,6 +247,16 @@ def main(argv: list[str] | None = None) -> int:
             sequences,
             recordings,
             results_dir=args.results_dir / "one-cat",
+            n_jobs=args.n_jobs,
+            seed=args.seed,
+        )
+        return 0
+
+    if args.cross_breed:
+        run_cross_breed(
+            sequences,
+            recordings,
+            results_dir=args.results_dir / "cross-breed",
             n_jobs=args.n_jobs,
             seed=args.seed,
         )

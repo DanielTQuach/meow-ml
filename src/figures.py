@@ -112,7 +112,7 @@ def _cnn_screens_figure(path: Path, screens: dict[str, list[dict]]) -> None:
         ("bands", "Mel bands"),
         ("optimizer", "Optimizer"),
     )
-    fig, axes = plt.subplots(2, 2, figsize=(11.0, 7.2), sharey=True)
+    fig, axes = plt.subplots(2, 2, figsize=(11.0, 8.0), sharey=True)
     for ax, (key, title) in zip(axes.ravel(), panels):
         labels, inner, test = _screen_pair(screens[key], key)
         if key == "optimizer":
@@ -127,9 +127,16 @@ def _cnn_screens_figure(path: Path, screens: dict[str, list[dict]]) -> None:
             show_legend=False,
         )
     handles, legend_labels = axes[0, 0].get_legend_handles_labels()
-    fig.legend(handles, legend_labels, loc="upper center", ncol=2, frameon=False)
-    fig.suptitle("CNN one-factor screens", y=0.98)
-    fig.tight_layout(rect=(0, 0, 1, 0.94))
+    fig.subplots_adjust(top=0.90, bottom=0.14, left=0.08, right=0.98, hspace=0.35, wspace=0.18)
+    fig.suptitle("CNN one-factor screens", y=0.97)
+    fig.legend(
+        handles,
+        legend_labels,
+        loc="lower center",
+        ncol=2,
+        frameon=False,
+        bbox_to_anchor=(0.5, 0.015),
+    )
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, dpi=160)
     plt.close(fig)

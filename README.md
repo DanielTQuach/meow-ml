@@ -262,6 +262,48 @@ Macro-F1 on the same splits:
 
 Pooling a whole breed does not yield reliable transfer to the other breed. Maine Coon → European falls well under the majority baseline (27% vs 51%). European → Maine Coon beats majority on accuracy (56–59% vs 49%) but macro-F1 stays modest (~40–45), and within-breed cat-held-out folds are already only about 41–51% with large fold variance. Compared with the mixed-breed stratified CV ceiling (~70–80% for these defaults in other runs), both within-breed and cross-breed scores show that leaving cats or breeds out hurts far more than the in-distribution split suggests. The DAG-HMM and class-specific HMM match on every direction at these defaults.
 
+## Error analysis and latency
+
+`python main.py --diagnostics` refits the five reported models on the shared stratified 10-fold split without repeating the searches: HMMs at 6 states and 8 mixtures, RBF-SVM at `C=10` and `gamma=0.1`, and the CNN and YAMNet cells stored in their `selected_folds`. Out-of-fold mistakes go to `results/diagnostics/errors.json`. Prediction timing goes to `results/diagnostics/inference.json`. The run took about 51 minutes.
+
+### Out-of-fold mistakes
+
+Each clip is scored once, on the fold that held it out. Accuracy below matches the earlier reported points for these settings (HMM peak, SVM `C`/`gamma` tie, CNN and YAMNet selected rows). Mean trimmed length is almost the same for correct and incorrect clips, so short vs long meows do not explain the misses. Errors split across both breeds; YAMNet is the only model with a clear European excess in the error count (98 EU vs 61 MC).
+
+| Model | Accuracy | Errors | MC errors | EU errors | Mean trimmed (correct / incorrect) |
+| --- | --- | --- | --- | --- | --- |
+| DAG-HMM | 77.7% | 98 | 53 | 45 | 1.83 s / 1.76 s |
+| Class-specific HMM | 78.9% | 93 | 50 | 43 | 1.84 s / 1.71 s |
+| RBF-SVM | 80.2% | 87 | 46 | 41 | 1.83 s / 1.75 s |
+| CNN | 67.3% | 144 | 69 | 75 | 1.82 s / 1.79 s |
+| YAMNet | 63.9% | 159 | 61 | 98 | 1.83 s / 1.78 s |
+
+Confusion counts for the class-specific HMM (rows are true labels, columns are predictions). Isolation is the strongest diagonal. Food and brushing trade off with each other and with isolation.
+
+| True \ Pred | F | I | B |
+| --- | --- | --- | --- |
+| F | 54 | 20 | 18 |
+| I | 7 | 203 | 11 |
+| B | 18 | 19 | 90 |
+
+The same pattern holds for the other models: isolation is easiest, and the hard pairs are food↔brushing and food/brushing→isolation. Up to five example filenames per off-diagonal cell are listed in `errors.json`.
+
+### Inference time
+
+Model times are prediction only, summed over the ten test folds, then divided by 440 clips. The feature front end is one pass of MFCC and temporal-modulation extraction over the trimmed clips. The YAMNet backbone is one frozen-network pass; the YAMNet row below is only the logistic head on cached embeddings.
+
+| Stage | ms/clip |
+| --- | --- |
+| Feature front end (MFCC + modulation) | 42.20 |
+| YAMNet backbone | 7.50 |
+| DAG-HMM predict | 6.28 |
+| Class-specific HMM predict | 4.41 |
+| CNN predict | 0.96 |
+| RBF-SVM predict | 0.06 |
+| YAMNet logistic head | 0.01 |
+
+Feature extraction dominates. Among classifiers, the HMMs are the slowest to score a clip; the SVM and YAMNet head are effectively free once features or embeddings exist.
+
 ## Limitations
 
 - The public Zenodo release has 440 files. The paper trained on 448. The eight missing clips are not in this repository.

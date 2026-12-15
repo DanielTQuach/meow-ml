@@ -1,0 +1,1397 @@
+{
+  "seed": 42,
+  "split": "StratifiedKFold(n_splits=10, shuffle=True, random_state=42)",
+  "sample_rate": 8000,
+  "settings": {
+    "dag_hmm": "6 states, 8 mixtures, 25 EM iterations",
+    "class_specific_hmm": "6 states, 8 mixtures, 25 EM iterations",
+    "rbf_svm": {
+      "C": 10.0,
+      "gamma": 0.1
+    },
+    "cnn": "per-fold cell in results/cnn/summary.json selected_folds",
+    "yamnet": "per-fold C in results/yamnet/summary.json selected_folds"
+  },
+  "models": {
+    "dag_hmm": {
+      "labels": [
+        "F",
+        "I",
+        "B"
+      ],
+      "confusion": [
+        [
+          49,
+          17,
+          26
+        ],
+        [
+          8,
+          197,
+          16
+        ],
+        [
+          16,
+          15,
+          96
+        ]
+      ],
+      "n_errors": 98,
+      "n_correct": 342,
+      "mean_trimmed_seconds": {
+        "correct": 1.828830409356725,
+        "incorrect": 1.7583673469387755
+      },
+      "error_breeds": {
+        "MC": 53,
+        "EU": 45
+      },
+      "examples": [
+        {
+          "filename": "B_ANI01_MC_FN_SIM01_103.wav",
+          "cat_id": "ANI01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "F",
+          "trimmed_seconds": 1.77
+        },
+        {
+          "filename": "B_ANI01_MC_FN_SIM01_303.wav",
+          "cat_id": "ANI01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "F",
+          "trimmed_seconds": 1.89
+        },
+        {
+          "filename": "B_BAC01_MC_MN_SIM01_101.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "F",
+          "trimmed_seconds": 1.15
+        },
+        {
+          "filename": "B_BAC01_MC_MN_SIM01_202.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "F",
+          "trimmed_seconds": 1.25
+        },
+        {
+          "filename": "B_BRI01_MC_FI_SIM01_202.wav",
+          "cat_id": "BRI01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "F",
+          "trimmed_seconds": 3.99
+        },
+        {
+          "filename": "B_BRA01_MC_MN_SIM01_302.wav",
+          "cat_id": "BRA01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "I",
+          "trimmed_seconds": 1.29
+        },
+        {
+          "filename": "B_BRI01_MC_FI_SIM01_101.wav",
+          "cat_id": "BRI01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "I",
+          "trimmed_seconds": 2.69
+        },
+        {
+          "filename": "B_BRI01_MC_FI_SIM01_102.wav",
+          "cat_id": "BRI01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "I",
+          "trimmed_seconds": 1.49
+        },
+        {
+          "filename": "B_BRI01_MC_FI_SIM01_201.wav",
+          "cat_id": "BRI01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "I",
+          "trimmed_seconds": 1.75
+        },
+        {
+          "filename": "B_CAN01_EU_FN_GIA01_302.wav",
+          "cat_id": "CAN01",
+          "breed": "EU",
+          "true": "B",
+          "predicted": "I",
+          "trimmed_seconds": 1.83
+        },
+        {
+          "filename": "F_BAC01_MC_MN_SIM01_101.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "B",
+          "trimmed_seconds": 1.21
+        },
+        {
+          "filename": "F_BAC01_MC_MN_SIM01_103.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "B",
+          "trimmed_seconds": 1.43
+        },
+        {
+          "filename": "F_BAC01_MC_MN_SIM01_104.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "B",
+          "trimmed_seconds": 1.49
+        },
+        {
+          "filename": "F_BAC01_MC_MN_SIM01_105.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "B",
+          "trimmed_seconds": 1.43
+        },
+        {
+          "filename": "F_BAC01_MC_MN_SIM01_201.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "B",
+          "trimmed_seconds": 1.31
+        },
+        {
+          "filename": "F_BLE01_EU_FN_DEL01_103.wav",
+          "cat_id": "BLE01",
+          "breed": "EU",
+          "true": "F",
+          "predicted": "I",
+          "trimmed_seconds": 1.49
+        },
+        {
+          "filename": "F_BRI01_MC_FI_SIM01_201.wav",
+          "cat_id": "BRI01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "I",
+          "trimmed_seconds": 2.05
+        },
+        {
+          "filename": "F_BRI01_MC_FI_SIM01_202.wav",
+          "cat_id": "BRI01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "I",
+          "trimmed_seconds": 1.75
+        },
+        {
+          "filename": "F_DAK01_MC_FN_SIM01_301.wav",
+          "cat_id": "DAK01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "I",
+          "trimmed_seconds": 1.59
+        },
+        {
+          "filename": "F_MAT01_EU_FN_RIT01_301.wav",
+          "cat_id": "MAT01",
+          "breed": "EU",
+          "true": "F",
+          "predicted": "I",
+          "trimmed_seconds": 2.21
+        },
+        {
+          "filename": "I_BAC01_MC_MN_SIM01_103.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "I",
+          "predicted": "B",
+          "trimmed_seconds": 1.33
+        },
+        {
+          "filename": "I_BRA01_MC_MN_SIM01_102.wav",
+          "cat_id": "BRA01",
+          "breed": "MC",
+          "true": "I",
+          "predicted": "B",
+          "trimmed_seconds": 1.79
+        },
+        {
+          "filename": "I_CAN01_EU_FN_GIA01_301.wav",
+          "cat_id": "CAN01",
+          "breed": "EU",
+          "true": "I",
+          "predicted": "B",
+          "trimmed_seconds": 1.89
+        },
+        {
+          "filename": "I_CAN01_EU_FN_GIA01_302.wav",
+          "cat_id": "CAN01",
+          "breed": "EU",
+          "true": "I",
+          "predicted": "B",
+          "trimmed_seconds": 1.75
+        },
+        {
+          "filename": "I_CAN01_EU_FN_GIA01_303.wav",
+          "cat_id": "CAN01",
+          "breed": "EU",
+          "true": "I",
+          "predicted": "B",
+          "trimmed_seconds": 1.83
+        },
+        {
+          "filename": "I_BAC01_MC_MN_SIM01_301.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "I",
+          "predicted": "F",
+          "trimmed_seconds": 1.35
+        },
+        {
+          "filename": "I_CAN01_EU_FN_GIA01_307.wav",
+          "cat_id": "CAN01",
+          "breed": "EU",
+          "true": "I",
+          "predicted": "F",
+          "trimmed_seconds": 1.75
+        },
+        {
+          "filename": "I_MAT01_EU_FN_RIT01_206.wav",
+          "cat_id": "MAT01",
+          "breed": "EU",
+          "true": "I",
+          "predicted": "F",
+          "trimmed_seconds": 1.75
+        },
+        {
+          "filename": "I_MAT01_EU_FN_RIT01_210.wav",
+          "cat_id": "MAT01",
+          "breed": "EU",
+          "true": "I",
+          "predicted": "F",
+          "trimmed_seconds": 2.13
+        },
+        {
+          "filename": "I_MEG01_MC_FI_SIM01_103.wav",
+          "cat_id": "MEG01",
+          "breed": "MC",
+          "true": "I",
+          "predicted": "F",
+          "trimmed_seconds": 1.53
+        }
+      ]
+    },
+    "class_specific_hmm": {
+      "labels": [
+        "F",
+        "I",
+        "B"
+      ],
+      "confusion": [
+        [
+          54,
+          20,
+          18
+        ],
+        [
+          7,
+          203,
+          11
+        ],
+        [
+          18,
+          19,
+          90
+        ]
+      ],
+      "n_errors": 93,
+      "n_correct": 347,
+      "mean_trimmed_seconds": {
+        "correct": 1.8410662824207493,
+        "incorrect": 1.7089247311827958
+      },
+      "error_breeds": {
+        "MC": 50,
+        "EU": 43
+      },
+      "examples": [
+        {
+          "filename": "B_ANI01_MC_FN_SIM01_103.wav",
+          "cat_id": "ANI01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "F",
+          "trimmed_seconds": 1.77
+        },
+        {
+          "filename": "B_ANI01_MC_FN_SIM01_303.wav",
+          "cat_id": "ANI01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "F",
+          "trimmed_seconds": 1.89
+        },
+        {
+          "filename": "B_BAC01_MC_MN_SIM01_101.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "F",
+          "trimmed_seconds": 1.15
+        },
+        {
+          "filename": "B_BAC01_MC_MN_SIM01_202.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "F",
+          "trimmed_seconds": 1.25
+        },
+        {
+          "filename": "B_BRI01_MC_FI_SIM01_301.wav",
+          "cat_id": "BRI01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "F",
+          "trimmed_seconds": 1.27
+        },
+        {
+          "filename": "B_BRA01_MC_MN_SIM01_104.wav",
+          "cat_id": "BRA01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "I",
+          "trimmed_seconds": 1.29
+        },
+        {
+          "filename": "B_BRA01_MC_MN_SIM01_106.wav",
+          "cat_id": "BRA01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "I",
+          "trimmed_seconds": 1.33
+        },
+        {
+          "filename": "B_BRA01_MC_MN_SIM01_302.wav",
+          "cat_id": "BRA01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "I",
+          "trimmed_seconds": 1.29
+        },
+        {
+          "filename": "B_BRI01_MC_FI_SIM01_102.wav",
+          "cat_id": "BRI01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "I",
+          "trimmed_seconds": 1.49
+        },
+        {
+          "filename": "B_BRI01_MC_FI_SIM01_201.wav",
+          "cat_id": "BRI01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "I",
+          "trimmed_seconds": 1.75
+        },
+        {
+          "filename": "F_BAC01_MC_MN_SIM01_101.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "B",
+          "trimmed_seconds": 1.21
+        },
+        {
+          "filename": "F_BAC01_MC_MN_SIM01_102.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "B",
+          "trimmed_seconds": 1.39
+        },
+        {
+          "filename": "F_BAC01_MC_MN_SIM01_201.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "B",
+          "trimmed_seconds": 1.31
+        },
+        {
+          "filename": "F_BAC01_MC_MN_SIM01_202.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "B",
+          "trimmed_seconds": 1.39
+        },
+        {
+          "filename": "F_BAC01_MC_MN_SIM01_301.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "B",
+          "trimmed_seconds": 1.11
+        },
+        {
+          "filename": "F_BAC01_MC_MN_SIM01_105.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "I",
+          "trimmed_seconds": 1.43
+        },
+        {
+          "filename": "F_BLE01_EU_FN_DEL01_103.wav",
+          "cat_id": "BLE01",
+          "breed": "EU",
+          "true": "F",
+          "predicted": "I",
+          "trimmed_seconds": 1.49
+        },
+        {
+          "filename": "F_BRI01_MC_FI_SIM01_201.wav",
+          "cat_id": "BRI01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "I",
+          "trimmed_seconds": 2.05
+        },
+        {
+          "filename": "F_BRI01_MC_FI_SIM01_202.wav",
+          "cat_id": "BRI01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "I",
+          "trimmed_seconds": 1.75
+        },
+        {
+          "filename": "F_DAK01_MC_FN_SIM01_301.wav",
+          "cat_id": "DAK01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "I",
+          "trimmed_seconds": 1.59
+        },
+        {
+          "filename": "I_CAN01_EU_FN_GIA01_301.wav",
+          "cat_id": "CAN01",
+          "breed": "EU",
+          "true": "I",
+          "predicted": "B",
+          "trimmed_seconds": 1.89
+        },
+        {
+          "filename": "I_CAN01_EU_FN_GIA01_303.wav",
+          "cat_id": "CAN01",
+          "breed": "EU",
+          "true": "I",
+          "predicted": "B",
+          "trimmed_seconds": 1.83
+        },
+        {
+          "filename": "I_DAK01_MC_FN_SIM01_101.wav",
+          "cat_id": "DAK01",
+          "breed": "MC",
+          "true": "I",
+          "predicted": "B",
+          "trimmed_seconds": 1.81
+        },
+        {
+          "filename": "I_DAK01_MC_FN_SIM01_102.wav",
+          "cat_id": "DAK01",
+          "breed": "MC",
+          "true": "I",
+          "predicted": "B",
+          "trimmed_seconds": 1.81
+        },
+        {
+          "filename": "I_DAK01_MC_FN_SIM01_106.wav",
+          "cat_id": "DAK01",
+          "breed": "MC",
+          "true": "I",
+          "predicted": "B",
+          "trimmed_seconds": 1.51
+        },
+        {
+          "filename": "I_BAC01_MC_MN_SIM01_301.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "I",
+          "predicted": "F",
+          "trimmed_seconds": 1.35
+        },
+        {
+          "filename": "I_CAN01_EU_FN_GIA01_307.wav",
+          "cat_id": "CAN01",
+          "breed": "EU",
+          "true": "I",
+          "predicted": "F",
+          "trimmed_seconds": 1.75
+        },
+        {
+          "filename": "I_MAT01_EU_FN_RIT01_206.wav",
+          "cat_id": "MAT01",
+          "breed": "EU",
+          "true": "I",
+          "predicted": "F",
+          "trimmed_seconds": 1.75
+        },
+        {
+          "filename": "I_MAT01_EU_FN_RIT01_210.wav",
+          "cat_id": "MAT01",
+          "breed": "EU",
+          "true": "I",
+          "predicted": "F",
+          "trimmed_seconds": 2.13
+        },
+        {
+          "filename": "I_MEG01_MC_FI_SIM01_103.wav",
+          "cat_id": "MEG01",
+          "breed": "MC",
+          "true": "I",
+          "predicted": "F",
+          "trimmed_seconds": 1.53
+        }
+      ]
+    },
+    "rbf_svm": {
+      "labels": [
+        "F",
+        "I",
+        "B"
+      ],
+      "confusion": [
+        [
+          60,
+          14,
+          18
+        ],
+        [
+          13,
+          198,
+          10
+        ],
+        [
+          15,
+          17,
+          95
+        ]
+      ],
+      "n_errors": 87,
+      "n_correct": 353,
+      "mean_trimmed_seconds": {
+        "correct": 1.829830028328612,
+        "incorrect": 1.7454022988505746
+      },
+      "error_breeds": {
+        "MC": 46,
+        "EU": 41
+      },
+      "examples": [
+        {
+          "filename": "B_ANI01_MC_FN_SIM01_103.wav",
+          "cat_id": "ANI01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "F",
+          "trimmed_seconds": 1.77
+        },
+        {
+          "filename": "B_ANI01_MC_FN_SIM01_302.wav",
+          "cat_id": "ANI01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "F",
+          "trimmed_seconds": 1.25
+        },
+        {
+          "filename": "B_BAC01_MC_MN_SIM01_101.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "F",
+          "trimmed_seconds": 1.15
+        },
+        {
+          "filename": "B_BAC01_MC_MN_SIM01_202.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "F",
+          "trimmed_seconds": 1.25
+        },
+        {
+          "filename": "B_BRI01_MC_FI_SIM01_102.wav",
+          "cat_id": "BRI01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "F",
+          "trimmed_seconds": 1.49
+        },
+        {
+          "filename": "B_BRI01_MC_FI_SIM01_201.wav",
+          "cat_id": "BRI01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "I",
+          "trimmed_seconds": 1.75
+        },
+        {
+          "filename": "B_CAN01_EU_FN_GIA01_209.wav",
+          "cat_id": "CAN01",
+          "breed": "EU",
+          "true": "B",
+          "predicted": "I",
+          "trimmed_seconds": 1.87
+        },
+        {
+          "filename": "B_DAK01_MC_FN_SIM01_302.wav",
+          "cat_id": "DAK01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "I",
+          "trimmed_seconds": 1.73
+        },
+        {
+          "filename": "B_DAK01_MC_FN_SIM01_303.wav",
+          "cat_id": "DAK01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "I",
+          "trimmed_seconds": 1.83
+        },
+        {
+          "filename": "B_IND01_EU_FN_ELI01_103.wav",
+          "cat_id": "IND01",
+          "breed": "EU",
+          "true": "B",
+          "predicted": "I",
+          "trimmed_seconds": 3.41
+        },
+        {
+          "filename": "F_BAC01_MC_MN_SIM01_102.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "B",
+          "trimmed_seconds": 1.39
+        },
+        {
+          "filename": "F_BAC01_MC_MN_SIM01_301.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "B",
+          "trimmed_seconds": 1.11
+        },
+        {
+          "filename": "F_BAC01_MC_MN_SIM01_302.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "B",
+          "trimmed_seconds": 1.37
+        },
+        {
+          "filename": "F_BRA01_MC_MN_SIM01_301.wav",
+          "cat_id": "BRA01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "B",
+          "trimmed_seconds": 1.75
+        },
+        {
+          "filename": "F_BRA01_MC_MN_SIM01_302.wav",
+          "cat_id": "BRA01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "B",
+          "trimmed_seconds": 1.69
+        },
+        {
+          "filename": "F_BAC01_MC_MN_SIM01_202.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "I",
+          "trimmed_seconds": 1.39
+        },
+        {
+          "filename": "F_DAK01_MC_FN_SIM01_301.wav",
+          "cat_id": "DAK01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "I",
+          "trimmed_seconds": 1.59
+        },
+        {
+          "filename": "F_IND01_EU_FN_ELI01_101.wav",
+          "cat_id": "IND01",
+          "breed": "EU",
+          "true": "F",
+          "predicted": "I",
+          "trimmed_seconds": 1.81
+        },
+        {
+          "filename": "F_IND01_EU_FN_ELI01_103.wav",
+          "cat_id": "IND01",
+          "breed": "EU",
+          "true": "F",
+          "predicted": "I",
+          "trimmed_seconds": 1.71
+        },
+        {
+          "filename": "F_MAG01_EU_FN_FED01_201.wav",
+          "cat_id": "MAG01",
+          "breed": "EU",
+          "true": "F",
+          "predicted": "I",
+          "trimmed_seconds": 1.63
+        },
+        {
+          "filename": "I_BAC01_MC_MN_SIM01_302.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "I",
+          "predicted": "B",
+          "trimmed_seconds": 1.27
+        },
+        {
+          "filename": "I_CAN01_EU_FN_GIA01_307.wav",
+          "cat_id": "CAN01",
+          "breed": "EU",
+          "true": "I",
+          "predicted": "B",
+          "trimmed_seconds": 1.75
+        },
+        {
+          "filename": "I_CLE01_EU_FN_FER01_119.wav",
+          "cat_id": "CLE01",
+          "breed": "EU",
+          "true": "I",
+          "predicted": "B",
+          "trimmed_seconds": 1.53
+        },
+        {
+          "filename": "I_DAK01_MC_FN_SIM01_109.wav",
+          "cat_id": "DAK01",
+          "breed": "MC",
+          "true": "I",
+          "predicted": "B",
+          "trimmed_seconds": 1.69
+        },
+        {
+          "filename": "I_MEG01_MC_FI_SIM01_104.wav",
+          "cat_id": "MEG01",
+          "breed": "MC",
+          "true": "I",
+          "predicted": "B",
+          "trimmed_seconds": 1.41
+        },
+        {
+          "filename": "I_BAC01_MC_MN_SIM01_102.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "I",
+          "predicted": "F",
+          "trimmed_seconds": 1.59
+        },
+        {
+          "filename": "I_BAC01_MC_MN_SIM01_103.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "I",
+          "predicted": "F",
+          "trimmed_seconds": 1.33
+        },
+        {
+          "filename": "I_BAC01_MC_MN_SIM01_301.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "I",
+          "predicted": "F",
+          "trimmed_seconds": 1.35
+        },
+        {
+          "filename": "I_BAC01_MC_MN_SIM10_102.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "I",
+          "predicted": "F",
+          "trimmed_seconds": 1.81
+        },
+        {
+          "filename": "I_MAG01_EU_FN_FED01_101.wav",
+          "cat_id": "MAG01",
+          "breed": "EU",
+          "true": "I",
+          "predicted": "F",
+          "trimmed_seconds": 1.99
+        }
+      ]
+    },
+    "cnn": {
+      "labels": [
+        "F",
+        "I",
+        "B"
+      ],
+      "confusion": [
+        [
+          39,
+          24,
+          29
+        ],
+        [
+          14,
+          180,
+          27
+        ],
+        [
+          21,
+          29,
+          77
+        ]
+      ],
+      "n_errors": 144,
+      "n_correct": 296,
+      "mean_trimmed_seconds": {
+        "correct": 1.823243243243243,
+        "incorrect": 1.7923611111111113
+      },
+      "error_breeds": {
+        "MC": 69,
+        "EU": 75
+      },
+      "examples": [
+        {
+          "filename": "B_BAC01_MC_MN_SIM01_101.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "F",
+          "trimmed_seconds": 1.15
+        },
+        {
+          "filename": "B_BAC01_MC_MN_SIM01_103.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "F",
+          "trimmed_seconds": 1.21
+        },
+        {
+          "filename": "B_BRI01_MC_FI_SIM01_102.wav",
+          "cat_id": "BRI01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "F",
+          "trimmed_seconds": 1.49
+        },
+        {
+          "filename": "B_IND01_EU_FN_ELI01_102.wav",
+          "cat_id": "IND01",
+          "breed": "EU",
+          "true": "B",
+          "predicted": "F",
+          "trimmed_seconds": 1.67
+        },
+        {
+          "filename": "B_IND01_EU_FN_ELI01_201.wav",
+          "cat_id": "IND01",
+          "breed": "EU",
+          "true": "B",
+          "predicted": "F",
+          "trimmed_seconds": 1.79
+        },
+        {
+          "filename": "B_ANI01_MC_FN_SIM01_101.wav",
+          "cat_id": "ANI01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "I",
+          "trimmed_seconds": 2.27
+        },
+        {
+          "filename": "B_ANI01_MC_FN_SIM01_303.wav",
+          "cat_id": "ANI01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "I",
+          "trimmed_seconds": 1.89
+        },
+        {
+          "filename": "B_BRA01_MC_MN_SIM01_106.wav",
+          "cat_id": "BRA01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "I",
+          "trimmed_seconds": 1.33
+        },
+        {
+          "filename": "B_BRI01_MC_FI_SIM01_101.wav",
+          "cat_id": "BRI01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "I",
+          "trimmed_seconds": 2.69
+        },
+        {
+          "filename": "B_BRI01_MC_FI_SIM01_201.wav",
+          "cat_id": "BRI01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "I",
+          "trimmed_seconds": 1.75
+        },
+        {
+          "filename": "F_BAC01_MC_MN_SIM01_102.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "B",
+          "trimmed_seconds": 1.39
+        },
+        {
+          "filename": "F_BAC01_MC_MN_SIM01_203.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "B",
+          "trimmed_seconds": 1.49
+        },
+        {
+          "filename": "F_BAC01_MC_MN_SIM01_301.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "B",
+          "trimmed_seconds": 1.11
+        },
+        {
+          "filename": "F_BAC01_MC_MN_SIM01_302.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "B",
+          "trimmed_seconds": 1.37
+        },
+        {
+          "filename": "F_BAC01_MC_MN_SIM01_303.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "B",
+          "trimmed_seconds": 1.35
+        },
+        {
+          "filename": "F_BAC01_MC_MN_SIM01_103.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "I",
+          "trimmed_seconds": 1.43
+        },
+        {
+          "filename": "F_BAC01_MC_MN_SIM01_105.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "I",
+          "trimmed_seconds": 1.43
+        },
+        {
+          "filename": "F_BAC01_MC_MN_SIM01_202.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "I",
+          "trimmed_seconds": 1.39
+        },
+        {
+          "filename": "F_BRI01_MC_FI_SIM01_202.wav",
+          "cat_id": "BRI01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "I",
+          "trimmed_seconds": 1.75
+        },
+        {
+          "filename": "F_DAK01_MC_FN_SIM01_304.wav",
+          "cat_id": "DAK01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "I",
+          "trimmed_seconds": 1.53
+        },
+        {
+          "filename": "I_BLE01_EU_FN_DEL01_218.wav",
+          "cat_id": "BLE01",
+          "breed": "EU",
+          "true": "I",
+          "predicted": "B",
+          "trimmed_seconds": 2.93
+        },
+        {
+          "filename": "I_CAN01_EU_FN_GIA01_107.wav",
+          "cat_id": "CAN01",
+          "breed": "EU",
+          "true": "I",
+          "predicted": "B",
+          "trimmed_seconds": 1.65
+        },
+        {
+          "filename": "I_CAN01_EU_FN_GIA01_209.wav",
+          "cat_id": "CAN01",
+          "breed": "EU",
+          "true": "I",
+          "predicted": "B",
+          "trimmed_seconds": 1.85
+        },
+        {
+          "filename": "I_CAN01_EU_FN_GIA01_307.wav",
+          "cat_id": "CAN01",
+          "breed": "EU",
+          "true": "I",
+          "predicted": "B",
+          "trimmed_seconds": 1.75
+        },
+        {
+          "filename": "I_DAK01_MC_FN_SIM01_101.wav",
+          "cat_id": "DAK01",
+          "breed": "MC",
+          "true": "I",
+          "predicted": "B",
+          "trimmed_seconds": 1.81
+        },
+        {
+          "filename": "I_BAC01_MC_MN_SIM01_103.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "I",
+          "predicted": "F",
+          "trimmed_seconds": 1.33
+        },
+        {
+          "filename": "I_BAC01_MC_MN_SIM01_301.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "I",
+          "predicted": "F",
+          "trimmed_seconds": 1.35
+        },
+        {
+          "filename": "I_BAC01_MC_MN_SIM01_302.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "I",
+          "predicted": "F",
+          "trimmed_seconds": 1.27
+        },
+        {
+          "filename": "I_BAC01_MC_MN_SIM01_303.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "I",
+          "predicted": "F",
+          "trimmed_seconds": 1.21
+        },
+        {
+          "filename": "I_BRA01_MC_MN_SIM01_303.wav",
+          "cat_id": "BRA01",
+          "breed": "MC",
+          "true": "I",
+          "predicted": "F",
+          "trimmed_seconds": 1.57
+        }
+      ]
+    },
+    "yamnet": {
+      "labels": [
+        "F",
+        "I",
+        "B"
+      ],
+      "confusion": [
+        [
+          29,
+          38,
+          25
+        ],
+        [
+          27,
+          173,
+          21
+        ],
+        [
+          20,
+          28,
+          79
+        ]
+      ],
+      "n_errors": 159,
+      "n_correct": 281,
+      "mean_trimmed_seconds": {
+        "correct": 1.8312099644128115,
+        "incorrect": 1.7811949685534594
+      },
+      "error_breeds": {
+        "MC": 61,
+        "EU": 98
+      },
+      "examples": [
+        {
+          "filename": "B_ANI01_MC_FN_SIM01_103.wav",
+          "cat_id": "ANI01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "F",
+          "trimmed_seconds": 1.77
+        },
+        {
+          "filename": "B_BAC01_MC_MN_SIM01_101.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "F",
+          "trimmed_seconds": 1.15
+        },
+        {
+          "filename": "B_BRI01_MC_FI_SIM01_102.wav",
+          "cat_id": "BRI01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "F",
+          "trimmed_seconds": 1.49
+        },
+        {
+          "filename": "B_CAN01_EU_FN_GIA01_101.wav",
+          "cat_id": "CAN01",
+          "breed": "EU",
+          "true": "B",
+          "predicted": "F",
+          "trimmed_seconds": 1.83
+        },
+        {
+          "filename": "B_CAN01_EU_FN_GIA01_307.wav",
+          "cat_id": "CAN01",
+          "breed": "EU",
+          "true": "B",
+          "predicted": "F",
+          "trimmed_seconds": 1.85
+        },
+        {
+          "filename": "B_BRI01_MC_FI_SIM01_101.wav",
+          "cat_id": "BRI01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "I",
+          "trimmed_seconds": 2.69
+        },
+        {
+          "filename": "B_BRI01_MC_FI_SIM01_201.wav",
+          "cat_id": "BRI01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "I",
+          "trimmed_seconds": 1.75
+        },
+        {
+          "filename": "B_BRI01_MC_FI_SIM01_202.wav",
+          "cat_id": "BRI01",
+          "breed": "MC",
+          "true": "B",
+          "predicted": "I",
+          "trimmed_seconds": 3.99
+        },
+        {
+          "filename": "B_CAN01_EU_FN_GIA01_105.wav",
+          "cat_id": "CAN01",
+          "breed": "EU",
+          "true": "B",
+          "predicted": "I",
+          "trimmed_seconds": 2.13
+        },
+        {
+          "filename": "B_CAN01_EU_FN_GIA01_201.wav",
+          "cat_id": "CAN01",
+          "breed": "EU",
+          "true": "B",
+          "predicted": "I",
+          "trimmed_seconds": 1.89
+        },
+        {
+          "filename": "F_BAC01_MC_MN_SIM01_101.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "B",
+          "trimmed_seconds": 1.21
+        },
+        {
+          "filename": "F_BAC01_MC_MN_SIM01_201.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "B",
+          "trimmed_seconds": 1.31
+        },
+        {
+          "filename": "F_BAC01_MC_MN_SIM01_301.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "B",
+          "trimmed_seconds": 1.11
+        },
+        {
+          "filename": "F_BAC01_MC_MN_SIM01_303.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "B",
+          "trimmed_seconds": 1.35
+        },
+        {
+          "filename": "F_BRA01_MC_MN_SIM01_302.wav",
+          "cat_id": "BRA01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "B",
+          "trimmed_seconds": 1.69
+        },
+        {
+          "filename": "F_BAC01_MC_MN_SIM01_202.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "I",
+          "trimmed_seconds": 1.39
+        },
+        {
+          "filename": "F_BAC01_MC_MN_SIM01_203.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "I",
+          "trimmed_seconds": 1.49
+        },
+        {
+          "filename": "F_BAC01_MC_MN_SIM01_304.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "I",
+          "trimmed_seconds": 1.25
+        },
+        {
+          "filename": "F_BRI01_MC_FI_SIM01_102.wav",
+          "cat_id": "BRI01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "I",
+          "trimmed_seconds": 1.51
+        },
+        {
+          "filename": "F_BRI01_MC_FI_SIM01_201.wav",
+          "cat_id": "BRI01",
+          "breed": "MC",
+          "true": "F",
+          "predicted": "I",
+          "trimmed_seconds": 2.05
+        },
+        {
+          "filename": "I_BAC01_MC_MN_SIM01_301.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "I",
+          "predicted": "B",
+          "trimmed_seconds": 1.35
+        },
+        {
+          "filename": "I_BLE01_EU_FN_DEL01_214.wav",
+          "cat_id": "BLE01",
+          "breed": "EU",
+          "true": "I",
+          "predicted": "B",
+          "trimmed_seconds": 1.89
+        },
+        {
+          "filename": "I_BLE01_EU_FN_DEL01_310.wav",
+          "cat_id": "BLE01",
+          "breed": "EU",
+          "true": "I",
+          "predicted": "B",
+          "trimmed_seconds": 1.93
+        },
+        {
+          "filename": "I_BRA01_MC_MN_SIM01_104.wav",
+          "cat_id": "BRA01",
+          "breed": "MC",
+          "true": "I",
+          "predicted": "B",
+          "trimmed_seconds": 2.03
+        },
+        {
+          "filename": "I_CAN01_EU_FN_GIA01_202.wav",
+          "cat_id": "CAN01",
+          "breed": "EU",
+          "true": "I",
+          "predicted": "B",
+          "trimmed_seconds": 1.81
+        },
+        {
+          "filename": "I_BAC01_MC_MN_SIM01_102.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "I",
+          "predicted": "F",
+          "trimmed_seconds": 1.59
+        },
+        {
+          "filename": "I_BAC01_MC_MN_SIM01_303.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "I",
+          "predicted": "F",
+          "trimmed_seconds": 1.21
+        },
+        {
+          "filename": "I_BAC01_MC_MN_SIM10_102.wav",
+          "cat_id": "BAC01",
+          "breed": "MC",
+          "true": "I",
+          "predicted": "F",
+          "trimmed_seconds": 1.81
+        },
+        {
+          "filename": "I_BLE01_EU_FN_DEL01_102.wav",
+          "cat_id": "BLE01",
+          "breed": "EU",
+          "true": "I",
+          "predicted": "F",
+          "trimmed_seconds": 1.97
+        },
+        {
+          "filename": "I_BLE01_EU_FN_DEL01_105.wav",
+          "cat_id": "BLE01",
+          "breed": "EU",
+          "true": "I",
+          "predicted": "F",
+          "trimmed_seconds": 1.63
+        }
+      ]
+    }
+  }
+}

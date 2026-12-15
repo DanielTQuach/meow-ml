@@ -1,0 +1,41 @@
+{
+  "n_recordings": 440,
+  "note": "Model times are prediction only, summed over the ten test folds. The feature front end is the shared MFCC and modulation extraction. The YAMNet backbone is one frozen-network pass over the trimmed clips.",
+  "models": {
+    "dag_hmm": {
+      "seconds": 2.764988799997809,
+      "ms_per_clip": 6.2840654545404755,
+      "n_clips": 440
+    },
+    "class_specific_hmm": {
+      "seconds": 1.9382509999959439,
+      "ms_per_clip": 4.40511590908169,
+      "n_clips": 440
+    },
+    "rbf_svm": {
+      "seconds": 0.02590589999817894,
+      "ms_per_clip": 0.05887704545040668,
+      "n_clips": 440
+    },
+    "cnn": {
+      "seconds": 0.4220986000036646,
+      "ms_per_clip": 0.9593150000083287,
+      "n_clips": 440
+    },
+    "yamnet": {
+      "seconds": 0.005222199997660937,
+      "ms_per_clip": 0.011868636358320311,
+      "n_clips": 440
+    }
+  },
+  "yamnet_backbone": {
+    "seconds": 3.2986082999996142,
+    "ms_per_clip": 7.496837045453669,
+    "n_clips": 440
+  },
+  "feature_front_end": {
+    "seconds": 18.56779370000004,
+    "ms_per_clip": 42.199531136363724,
+    "n_clips": 440
+  }
+}

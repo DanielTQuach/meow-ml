@@ -290,7 +290,7 @@ The same pattern holds for the other models: isolation is easiest, and the hard 
 
 ### Inference time
 
-Model times are prediction only, summed over the ten test folds, then divided by 440 clips. The feature front end is one pass of MFCC and temporal-modulation extraction over the trimmed clips. The YAMNet backbone is one frozen-network pass; the YAMNet row below is only the logistic head on cached embeddings.
+Timed on the machine in [Hardware and runtime](#hardware-and-runtime): AMD Ryzen 5 7600X (6 cores / 12 threads), 32 GB RAM, Windows 11, Python 3.12, CPU-only PyTorch and TensorFlow, default `--n-jobs 6`. Model times are prediction only, summed over the ten test folds, then divided by 440 clips. The feature front end is one pass of MFCC and temporal-modulation extraction over the trimmed clips. The YAMNet backbone is one frozen-network pass; the YAMNet row below is only the logistic head on cached embeddings.
 
 | Stage | ms/clip |
 | --- | --- |
@@ -302,7 +302,7 @@ Model times are prediction only, summed over the ten test folds, then divided by
 | RBF-SVM predict | 0.06 |
 | YAMNet logistic head | 0.01 |
 
-Feature extraction dominates. Among classifiers, the HMMs are the slowest to score a clip; the SVM and YAMNet head are effectively free once features or embeddings exist.
+Feature extraction dominates. Among classifiers, the HMMs are the slowest to score a clip; the SVM and YAMNet head are effectively free once features or embeddings exist. Wall-clock times elsewhere in this report (grids, CNN, diagnostics) were measured on the same machine unless noted.
 
 ## Limitations
 
@@ -322,7 +322,21 @@ python main.py --data-dir data/raw --download
 
 `--download` fetches `dataset.zip` from Zenodo into `data/raw` and extracts it. Training uses the CPU. `hmmlearn` and LIBSVM do not run on a GPU.
 
-On a Ryzen 7600X the full 10-fold grid took about 49 minutes with `--n-jobs 6`. The nine-setting screen plus its winning full refit took about 89 minutes. Leave the job count at the number of physical cores. The process pins BLAS to one thread so OpenBLAS does not fight the worker pool.
+### Hardware and runtime
+
+Accuracy numbers should reproduce across machines with the same seed and code. Wall-clock times and the inference ms/clip table do not; they were measured on this host:
+
+| Item | Value |
+| --- | --- |
+| CPU | AMD Ryzen 5 7600X (6 cores, 12 threads) |
+| RAM | 32 GB |
+| GPU | none (CPU-only runs) |
+| OS | Windows 11 Pro (build 26300) |
+| Python | 3.12.10 |
+| Key packages | NumPy 2.5, scikit-learn 1.9, hmmlearn 0.3.3, PyTorch 2.15+cpu, TensorFlow 2.22 |
+| Parallelism | `--n-jobs 6` (one worker per physical core); BLAS pinned to one thread per process |
+
+On that machine the full 10-fold paper-settings grid took about 49 minutes, the nine-setting screen plus its winning full refit about 89 minutes, and `--diagnostics` about 51 minutes. Leave `--n-jobs` at the number of physical cores so OpenBLAS does not fight the worker pool.
 
 ## Commands
 
